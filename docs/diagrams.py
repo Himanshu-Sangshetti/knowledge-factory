@@ -92,94 +92,115 @@ class Svg:
                                 f'width="{self.w}" height="{self.h}">' + "".join(self.parts) + "</svg>\n")
 
 
+LC = dict(bg="#f2f8fd", wrap="#e3f0fb", wrap_line="#a9d3f3", inner="#f6fbff", ink="#16243a", sub="#3a5576",
+          arrow="#3f5878", blue=("#dcedfc", "#6fb2ec"), purple=("#efe6f8", "#b996e0"), green=("#e2f5e8", "#86cc9b"),
+          peach=("#fdeeea", "#f2a793"), solid="#0b6fdd", white=("#ffffff", "#a9d3f3"))
+SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+
+class Plain:
+    """A light, boxes-in-boxes diagram in the style of LangChain's own blog figures."""
+
+    def __init__(self, w, h):
+        self.w, self.h, self.parts, self.n = w, h, [f'<rect width="{w}" height="{h}" fill="{LC["bg"]}"/>'], 0
+
+    def box(self, x, y, w, h, kind="white", r=16, width=2, dashed=False):
+        fill, stroke = LC[kind] if isinstance(LC[kind], tuple) else (LC[kind], LC["wrap_line"])
+        dash = ' stroke-dasharray="8 6"' if dashed else ""
+        self.parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}" '
+                          f'stroke-width="{width}"{dash}/>')
+
+    def text(self, t, x, y, size=22, col=None, weight=400, anchor="middle"):
+        self.parts.append(f'<text x="{x}" y="{y}" font-family="{SANS}" font-size="{size}" font-weight="{weight}" '
+                          f'fill="{col or LC["ink"]}" text-anchor="{anchor}">{escape(t)}</text>')
+
+    def label(self, x, y, w, h, title, sub="", kind="white", dashed=False, size=23):
+        self.box(x, y, w, h, kind, dashed=dashed)
+        lines = sub.split("\n") if sub else []
+        top = y + h / 2 - (len(lines) * 13) + 8
+        self.text(title, x + w / 2, top, size, LC["ink"], 500)
+        for k, line in enumerate(lines):
+            self.text(line, x + w / 2, top + 30 + k * 24, 17, LC["sub"])
+
+    def chip(self, t, x, y, w, kind="white", h=40):
+        self.box(x, y, w, h, kind, r=10, width=1.5)
+        self.text(t, x + w / 2, y + h / 2 + 6, 17, LC["ink"])
+
+    def arrow(self, d, label="", lx=0, ly=0):
+        self.n += 1
+        self.parts.append(f'<defs><marker id="p{self.n}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" '
+                          f'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{LC["arrow"]}"/>'
+                          f'</marker></defs><path d="{d}" fill="none" stroke="{LC["arrow"]}" stroke-width="2.2" '
+                          f'marker-end="url(#p{self.n})"/>')
+        if label:
+            self.text(label, lx, ly, 16, LC["sub"])
+
+    def save(self, name):
+        (OUT / name).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" '
+                                f'width="{self.w}" height="{self.h}">' + "".join(self.parts) + "</svg>\n")
+
+
 def architecture(theme):
-    """The whole system: daytime work, the nightly run, Context Hub with knowledge and memory per tier,
-    then approval and sharing back into each agent."""
-    s = Svg(1200, 1230, theme)
-    c = s.c
-    # during the day
-    s.text("DURING THE DAY", 20, 30, 15, c["mut"], 700)
-    s.card(20, 44, 380, 170)
-    s.text("Your agents", 44, 84, 21, c["ink"], 700)
-    for x, (a, name) in zip((44, 172, 262), [("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")]):
-        s.logo(a, x, 112, 22)
-        s.text(name, x + 28, 129, 15, c["text"], 500)
-    s.text("tools: flag · recall · remember", 44, 168, 15, c["mut"])
-    s.text("share · approve", 44, 192, 15, c["mut"])
-    s.card(450, 44, 300, 170)
-    s.logo("langchain", 474, 66, 22, c["acc"])
-    s.text("LangSmith", 506, 84, 21, c["ink"], 700)
-    s.chip("Traces", 474, 116)
-    s.chip("Flags", 580, 116)
-    s.text("every chat, anonymised", 474, 190, 15, c["mut"])
-    s.card(800, 44, 380, 170, dashed=True)
-    s.text("Where work lives", 824, 84, 21, c["ink"], 700)
-    for j, (logo, name) in enumerate([("notion", "Notion"), ("github", "GitHub"), ("googledrive", "Drive"),
-                                      ("modelcontextprotocol", "MCP")]):
-        s.chip(name, 824 + (j % 2) * 150, 104 + (j // 2) * 46, logo)
-    s.arrow("M400,129 L446,129", c["acc"])
-    # every night
-    s.text("EVERY NIGHT · kf run", 20, 262, 15, c["acc"], 700)
-    s.card(20, 276, 1160, 312, stroke=c["acc"], width=2.5)
-    nodes = [(44, "Catch", "Reader agent", "→ moments"), (324, "Curate", "Deep Agent", "3 skills · rules in code"),
-             (604, "Prove", "LangSmith", "datasets · experiments"), (884, "Keep or wait", "staging · roll back", "or ask you")]
-    for k, (x, name, sub, sub2) in enumerate(nodes):
-        acc = k == 1
-        s.card(x, 300, 252, 150, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
-        s.num(k + 1, x + 30, 334, acc=acc)
-        s.text(name, x + 54, 341, 21, c["acc"] if acc else c["ink"], 700)
-        s.text(sub, x + 24, 392, 16, c["text"], 600)
-        s.text(sub2, x + 24, 420, 15, c["mut"])
-        if k < 3:
-            s.arrow(f"M{x + 252},375 L{x + 276},375", c["acc"])
-    s.card(324, 470, 532, 94, fill=c["bg"])
-    s.text("Dreaming", 348, 510, 21, c["ink"], 700)
-    s.text("LangMem: merge · update · delete", 348, 542, 15, c["mut"])
-    s.arrow("M600,214 L170,296", c["mut"])
-    s.arrow("M990,214 L470,296", c["mut"], dashed=True)
-    s.arrow("M590,450 L590,466", c["mut"])
-    # context hub
-    s.text("CONTEXT HUB · one versioned repo per tier", 20, 640, 15, c["mut"], 700)
-    s.card(20, 654, 1160, 420)
-    s.text("Tiers", 44, 694, 19, c["ink"], 700)
-    for k, name in enumerate(["Company", "Team", "Person", "Agent"]):
-        s.card(44, 712 + k * 82, 190, 66, fill=c["bg"])
-        s.text(name, 66, 752 + k * 82, 17, c["ink"], 600)
-    s.text("each tier has both →", 44, 1052, 14, c["mut"])
-    s.card(264, 678, 450, 372, fill=c["acc_soft"], stroke=c["acc"])
-    s.text("Knowledge", 288, 716, 22, c["acc"], 700)
-    s.text("built at night, proven first", 288, 742, 15, c["mut"])
-    for k, (name, where) in enumerate([("Workflows", "skills/"), ("Domains", "domain/"), ("Standard work", "skills/standard-work"),
-                                       ("Goals", "goals.md")]):
-        y = 760 + k * 58
-        s.card(288, y, 402, 48)
-        s.text(name, 306, y + 30, 16, c["ink"], 600)
-        s.text(where, 672, y + 30, 13, c["mut"], 400, "end")
-    s.chip("staging", 288, 998)
-    s.text("→", 388, 1022, 18, c["mut"], 600)
-    s.chip("production", 414, 998)
-    s.card(738, 678, 418, 372)
-    s.text("Memory", 762, 716, 22, c["ink"], 700)
-    s.text("recalled during a chat", 762, 742, 15, c["mut"])
-    for k, (name, what) in enumerate([("Profile", "preferences"), ("Facts", "durable"), ("Past sessions", "what worked"),
-                                       ("Notes", "folded in nightly")]):
-        y = 760 + k * 58
-        s.card(762, y, 370, 48)
-        s.text(name, 780, y + 30, 16, c["ink"], 600)
-        s.text(what, 1114, y + 30, 13, c["mut"], 400, "end")
-    s.chip("recall", 762, 998)
-    s.chip("remember", 858, 998)
-    s.text("agents, during a chat", 990, 1022, 14, c["mut"])
-    s.arrow("M470,588 L480,674", c["acc"])
-    s.arrow("M760,564 L900,674", c["mut"])
-    # approve and share
-    s.card(20, 1110, 1160, 96, fill=c["acc_soft"], stroke=c["acc"])
-    s.num(5, 50, 1158, acc=True)
-    s.text("Approve and share", 76, 1165, 21, c["acc"], 700)
-    s.text("the owner says yes · each agent loads its tiers into CLAUDE.md, AGENTS.md and skills", 1156, 1164, 15,
-           c["text"], 400, "end")
-    s.arrow("M490,1074 L490,1106", c["acc"])
-    s.save(f"architecture-{theme}.svg")
+    """The whole system, as boxes in boxes: inputs, LangSmith (tracing, the nightly run, Context Hub with
+    knowledge and memory per tier), then approval and the agents' own files."""
+    if theme != "light":
+        return
+    s = Plain(1500, 1060)
+    s.text("The knowledge factory on LangChain", 60, 70, 34, LC["ink"], 500, "start")
+    # inputs
+    s.label(40, 150, 200, 150, "Your team", "Claude Code,\nCodex, OpenCode", "white")
+    s.label(40, 330, 200, 150, "Work lives in", "Notion, GitHub,\nDrive, MCP", "white", dashed=True)
+    # LangSmith
+    s.label(300, 170, 230, 120, "LangSmith traces", "every chat and flag,\nanonymised", "peach", size=21)
+    s.box(560, 140, 880, 300, "inner", r=20)
+    s.text("Nightly run  ·  kf run, on your machine or as a Managed Deep Agent", 584, 176, 17, LC["sub"], 500, "start")
+    s.label(585, 190, 190, 120, "Reader agent", "finds where\nagents fell short", "peach", size=21)
+    s.box(795, 190, 190, 120, "blue")
+    s.text("Curator", 890, 222, 21, LC["ink"], 500)
+    s.box(810, 236, 160, 62, "blue", r=10)
+    s.parts[-1] = s.parts[-1].replace(LC["blue"][0], LC["solid"]).replace(LC["blue"][1], LC["solid"])
+    s.text("Deep Agents", 890, 262, 18, "#ffffff", 600)
+    s.text("3 skills · rules", 890, 286, 15, "#dbe9ff")
+    s.label(1005, 190, 190, 120, "Prove", "LangSmith datasets\nand experiments", "purple", size=21)
+    s.label(1215, 190, 200, 120, "Keep or wait", "staging, roll back\nor ask you", "white", size=21)
+    s.label(1005, 330, 410, 80, "Dreaming", "LangMem: merge, update, delete", "blue", size=20)
+    s.box(300, 470, 1140, 270, "inner", r=20)
+    s.text("LangSmith Context Hub  ·  one versioned repo per tier", 324, 506, 19, LC["sub"], 500, "start")
+    for k, t in enumerate(["Company", "Team", "Person", "Agent"]):
+        s.chip(t, 324, 528 + k * 50, 140)
+    s.box(490, 520, 460, 200, "green")
+    s.text("Knowledge", 720, 556, 22, LC["ink"], 500)
+    for k, t in enumerate(["Workflows", "Domains", "Standard work", "Goals"]):
+        s.chip(t, 512 + (k % 2) * 214, 576 + (k // 2) * 52, 200)
+    s.text("staging  →  production", 720, 706, 15, LC["sub"])
+    s.box(970, 520, 450, 200, "white")
+    s.text("Memory", 1195, 556, 22, LC["ink"], 500)
+    for k, t in enumerate(["Profile", "Facts", "Past sessions", "Notes"]):
+        s.chip(t, 992 + (k % 2) * 210, 576 + (k // 2) * 52, 196)
+    s.text("recall and remember, in a chat", 1195, 706, 15, LC["sub"])
+    # flow
+    s.arrow("M240,225 L296,225")
+    s.arrow("M530,250 L581,250")
+    s.arrow("M775,250 L791,250")
+    s.arrow("M985,250 L1001,250")
+    s.arrow("M1195,250 L1211,250")
+    s.arrow("M240,405 L850,405 L850,314")
+    s.arrow("M930,310 L930,516")
+    s.arrow("M1210,410 L1210,516")
+    # outputs
+    s.label(300, 800, 280, 110, "Owner approves", "by asking their agent", "purple")
+    s.label(620, 800, 520, 110, "Every agent loads its tiers", "CLAUDE.md or AGENTS.md, and skills", "green")
+    s.arrow("M440,740 L440,796")
+    s.arrow("M580,855 L616,855")
+    s.arrow("M880,910 L880,960 L20,960 L20,225 L36,225")
+    s.text("next session", 450, 984, 16, LC["sub"])
+    # legend
+    for k, (kind, t) in enumerate([("peach", "Andon: catch"), ("blue", "Kaizen: curate"), ("purple", "Jidoka: prove, approve"),
+                                   ("green", "Yokoten: share")]):
+        x = 330 + k * 250
+        s.box(x, 1016, 22, 22, kind, r=5, width=1.5)
+        s.text(t, x + 32, 1034, 17, LC["ink"], 400, "start")
+    s.save("architecture-light.svg")
 
 
 def curator(theme):
