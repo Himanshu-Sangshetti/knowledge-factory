@@ -190,100 +190,173 @@ def file_row(s, x, y, w, icon, name, note, tint):
     s.text(note, x + w - 16, y + 32, 15, LC["sub"], 400, "end")
 
 
+def lane(s, y, h, icon, title, sub=""):
+    """One layer of the system: a wide container with a round icon badge."""
+    s.box(30, y, 1540, h, "inner", r=24)
+    badge(s, icon, 50, y + 40, title, sub)
+
+
+def tool(s, x, y, icon, name, lines):
+    s.box(x, y, 180, 150, "white")
+    plain_icon(s, icon, x + 16, y + 18, 24, TINT["blue"])
+    s.text(name, x + 50, y + 38, 19, LC["ink"], 600, "start")
+    for k, line in enumerate(lines):
+        s.text(line, x + 18, y + 74 + k * 22, 15, LC["sub"], 400, "start")
+
+
+def row_step(s, x, y, icon, title, sub, tint):
+    s.box(x, y, 460, 70, "white", r=12, width=1.5)
+    plain_icon(s, icon, x + 16, y + 22, 26, tint)
+    s.text(title, x + 56, y + 30, 18, LC["ink"], 600, "start")
+    s.text(sub, x + 56, y + 53, 15, LC["sub"], 400, "start")
+
+
+def items(s, x, y, entries, tint):
+    """Icon and label pairs in one line, spaced by the label length."""
+    for icon, label in entries:
+        plain_icon(s, icon, x, y - 15, 20, tint)
+        s.text(label, x + 27, y, 15, LC["ink"], 500, "start")
+        x += 27 + len(label) * 8 + 20
+
+
 def architecture(theme):
-    """The whole system: the team's agents, the nightly run, Context Hub holding knowledge and memory per tier,
-    then approval and loading back into every agent."""
+    """The whole system in four layers: a chat, the nightly run with its test, Context Hub with
+    memory and knowledge for each tier, then approval and loading back into every agent."""
     if theme != "light":
         return
-    s = Plain(1500, 1210)
-    badge(s, "refresh-cw", 40, 62, "The knowledge factory on LangChain")
-    s.parts[-2] = s.parts[-2].replace('font-size="23"', 'font-size="30"')
-    # the team and where work lives
-    s.box(40, 130, 230, 220, "white")
-    plain_icon(s, "users", 139, 150, 32, TINT["white"])
-    s.text("Your team", 155, 216, 22, LC["ink"], 500)
+    s = Plain(1600, 1830)
+    badge(s, "refresh-cw", 30, 58, "The knowledge factory on LangChain")
+
+    # 1. during a chat
+    lane(s, 100, 250, "message-square", "During a chat")
+    s.box(50, 175, 280, 150, "white")
+    s.text("Your agent", 70, 208, 20, LC["ink"], 600, "start")
     for k, (logo, name) in enumerate([("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")]):
-        plain_logo(s, logo, 76, 240 + k * 34, 20)
-        s.text(name, 106, 256 + k * 34, 17, LC["ink"], 400, "start")
-    s.box(40, 380, 230, 220, "white", dashed=True)
-    plain_icon(s, "plug", 139, 400, 32, TINT["white"])
-    s.text("Work lives in", 155, 466, 22, LC["ink"], 500)
+        plain_logo(s, logo, 70, 226 + k * 30, 19)
+        s.text(name, 100, 241 + k * 30, 16, LC["ink"], 400, "start")
+    tool(s, 350, 175, "search", "recall", ["looks up memory", "from every tier", "it reads"])
+    tool(s, 545, 175, "pencil", "remember", ["notes a fact or", "preference, saved", "tonight"])
+    tool(s, 740, 175, "flag", "flag", ["marks knowledge", "that was missing", "or wrong"])
+    tool(s, 935, 175, "check-check", "approve", ["says yes to a", "change or to a", "costly test"])
+    s.box(1170, 175, 380, 150, "peach")
+    plain_icon(s, "activity", 1190, 195, 28, TINT["peach"])
+    s.text("LangSmith tracing", 1230, 217, 20, LC["ink"], 600, "start")
+    s.text("every chat and every flag,", 1192, 262, 16, LC["sub"], 400, "start")
+    s.text("with names replaced by a code", 1192, 286, 16, LC["sub"], 400, "start")
+    s.arrow("M1115,250 L1166,250")
+
+    # 2. every night
+    lane(s, 380, 570, "moon", "Every night")
+    s.text("kf run, on your machine or as a Managed Deep Agent on a schedule", 1550, 426, 15, LC["sub"], 400, "end")
+    s.arrow("M1360,325 L1360,358 L285,358 L285,446")
+    step(s, 50, 450, 260, 180, "scan-search", "Reader agent", "reads whole chats, finds\ncorrections, repeats\nand gaps", "peach")
+    s.box(50, 660, 260, 130, "white", dashed=True)
+    s.text("Your sources", 70, 692, 18, LC["ink"], 600, "start")
     for k, (logo, name) in enumerate([("notion", "Notion"), ("github", "GitHub"), ("googledrive", "Drive"),
                                       ("modelcontextprotocol", "MCP")]):
-        plain_logo(s, logo, 76, 490 + k * 26, 18)
-        s.text(name, 104, 504 + k * 26, 16, LC["ink"], 400, "start")
-    step(s, 310, 150, 220, 180, "activity", "LangSmith", "traces every chat\nand every flag", "peach")
-    s.arrow("M270,240 L306,240")
-    # nightly run
-    s.box(570, 110, 890, 360, "inner", r=22)
-    badge(s, "moon", 590, 150, "Nightly run", "kf run, on your machine or as a Managed Deep Agent")
-    step(s, 595, 190, 195, 150, "scan-search", "Reader agent", "finds where\nagents fell short", "peach")
-    s.box(812, 190, 195, 150, "blue")
-    plain_icon(s, "brain", 893, 206, 32, TINT["blue"])
-    s.text("Curator", 909, 266, 22, LC["ink"], 500)
-    s.box(830, 280, 160, 48, "blue", r=10)
+        plain_logo(s, logo, 70 + (k % 2) * 115, 712 + (k // 2) * 34, 18)
+        s.text(name, 96 + (k % 2) * 115, 727 + (k // 2) * 34, 15, LC["ink"], 400, "start")
+    s.box(350, 450, 340, 180, "blue")
+    plain_icon(s, "brain", 504, 468, 32, TINT["blue"])
+    s.text("Curator", 520, 530, 22, LC["ink"], 500)
+    s.box(420, 548, 200, 44, "blue", r=10)
     s.parts[-1] = s.parts[-1].replace(LC["blue"][0], LC["solid"]).replace(LC["blue"][1], LC["solid"])
-    s.text("Deep Agents", 910, 310, 17, "#ffffff", 600)
-    step(s, 1029, 190, 195, 150, "flask-conical", "Prove", "LangSmith datasets\nand experiments", "purple")
-    step(s, 1246, 190, 195, 150, "shield-check", "Keep or wait", "staging, roll back\nor ask you", "white")
-    s.box(1029, 366, 412, 72, "blue", r=36)
+    s.text("Deep Agents", 520, 577, 17, "#ffffff", 600)
+    s.text("groups moments across chats, asks why", 520, 614, 15, LC["sub"])
+    s.text("One-offs and tool glitches are dropped.", 520, 672, 15, LC["sub"])
+    s.arrow("M310,540 L346,540")
+    s.arrow("M310,725 L520,725 L520,692")
+    # the curator sorts each lesson
+    s.box(740, 450, 270, 110, "green")
+    plain_icon(s, "folder", 758, 466, 24, TINT["green"])
+    s.text("Knowledge", 792, 486, 19, LC["ink"], 600, "start")
+    s.text("a way of doing work,", 760, 520, 15, LC["sub"], 400, "start")
+    s.text("seen in 2 or more chats", 760, 542, 15, LC["sub"], 400, "start")
+    s.box(740, 580, 270, 100, "blue")
+    plain_icon(s, "folder", 758, 596, 24, TINT["blue"])
+    s.text("Memory note", 792, 616, 19, LC["ink"], 600, "start")
+    s.text("what someone likes,", 760, 646, 15, LC["sub"], 400, "start")
+    s.text("or what happened", 760, 668, 15, LC["sub"], 400, "start")
+    s.arrow("M690,505 L736,505")
+    s.arrow("M690,590 L712,590 L712,630 L736,630")
+    s.box(740, 706, 270, 76, "blue", r=38)
     s.parts[-1] = s.parts[-1].replace(LC["blue"][0], LC["solid"]).replace(LC["blue"][1], LC["solid"])
-    plain_icon(s, "moon", 1060, 388, 28, "#ffffff")
-    s.text("Dreaming", 1100, 410, 22, "#ffffff", 600, "start")
-    s.text("LangMem tidies memory", 1238, 410, 16, "#dbe9ff", 400, "start")
-    s.arrow("M530,240 L591,240")
-    s.arrow("M790,265 L808,265")
-    s.arrow("M1007,265 L1025,265")
-    s.arrow("M1224,265 L1242,265")
-    s.arrow("M270,450 L830,450 L830,344")
-    # context hub
-    s.box(310, 500, 1150, 420, "wrap", r=22)
-    badge(s, "database", 330, 542, "LangSmith Context Hub", "one versioned repo for each tier")
-    s.text("Tiers", 445, 606, 18, LC["sub"], 500)
-    for k, (icon, name) in enumerate([("building-2", "Company"), ("users", "Team"), ("user-round", "Person"),
-                                      ("bot", "Agent")]):
-        y = 624 + k * 66
-        s.box(335, y, 220, 54, "white", r=10, width=1.5)
-        plain_icon(s, icon, 353, y + 15, 24, TINT["white"])
-        s.text(name, 391, y + 34, 18, LC["ink"], 500, "start")
-    s.text("each tier holds both", 445, 900, 15, LC["sub"])
-    s.box(575, 580, 425, 316, "green")
-    plain_icon(s, "folder", 597, 600, 28, TINT["green"])
-    s.text("Knowledge", 637, 622, 22, LC["ink"], 500, "start")
-    s.text("proven before it ships", 980, 622, 15, LC["sub"], 400, "end")
-    for k, (icon, name, note) in enumerate([("workflow", "Workflows", "skills/"), ("book-open", "Domains", "domain/"),
-                                            ("list-checks", "Standard work", "standard-work"),
-                                            ("target", "Goals", "goals.md")]):
-        file_row(s, 597, 646 + k * 56, 381, icon, name, note, TINT["green"])
-    s.text("staging  →  production", 787, 882, 15, LC["sub"])
-    s.box(1020, 580, 420, 316, "white")
-    plain_icon(s, "folder", 1042, 600, 28, TINT["blue"])
-    s.text("Memory", 1082, 622, 22, LC["ink"], 500, "start")
-    s.text("recalled during a chat", 1420, 622, 15, LC["sub"], 400, "end")
-    for k, (icon, name, note) in enumerate([("user-round", "Profile", "preferences"), ("file-text", "Facts", "durable"),
-                                            ("history", "Past sessions", "what worked"),
-                                            ("notebook-pen", "Notes", "tidied nightly")]):
-        file_row(s, 1042, 646 + k * 56, 376, icon, name, note, TINT["blue"])
-    s.text("agents call recall and remember", 1230, 882, 15, LC["sub"])
-    s.arrow("M960,344 L960,576")
-    s.arrow("M1235,438 L1235,576")
-    # approve and load
-    s.box(335, 960, 330, 100, "purple")
-    plain_icon(s, "badge-check", 361, 994, 32, TINT["purple"])
-    s.text("Owner approves", 409, 1006, 22, LC["ink"], 500, "start")
-    s.text("by asking their own agent", 409, 1034, 16, LC["sub"], 400, "start")
-    s.box(705, 960, 640, 100, "green")
-    plain_icon(s, "share-2", 731, 994, 32, TINT["green"])
-    s.text("Every agent loads its tiers", 779, 1006, 22, LC["ink"], 500, "start")
-    s.text("into CLAUDE.md or AGENTS.md, and skills, for the next session", 779, 1034, 16, LC["sub"], 400, "start")
-    s.arrow("M500,920 L500,956")
-    s.arrow("M665,1010 L701,1010")
-    s.arrow("M1025,1060 L1025,1096 L18,1096 L18,240 L36,240")
+    plain_icon(s, "moon", 764, 730, 26, "#ffffff")
+    s.text("Dreaming", 802, 738, 19, "#ffffff", 600, "start")
+    s.text("LangMem folds notes in", 802, 760, 15, "#dbe9ff", 400, "start")
+    s.arrow("M875,680 L875,702")
+    # the test
+    s.box(1050, 440, 500, 490, "purple", r=20)
+    plain_icon(s, "flask-conical", 1070, 458, 28, TINT["purple"])
+    s.text("Prove", 1108, 480, 21, LC["ink"], 600, "start")
+    s.text("a LangSmith experiment", 1530, 480, 15, LC["sub"], 400, "end")
+    row_step(s, 1070, 500, "database", "1  Dataset", "past chats it should fix, and ones it must not break",
+             TINT["purple"])
+    row_step(s, 1070, 582, "refresh-cw", "2  Replay", "production version vs new version, 3 runs each",
+             TINT["purple"])
+    row_step(s, 1070, 664, "scale", "3  Judge", "did the person get what they wanted? yes or no",
+             TINT["purple"])
+    s.text("4  Decide", 1086, 768, 18, LC["ink"], 600, "start")
+    for k, (kind, icon, t) in enumerate([("green", "check-check", "Better: to staging"),
+                                         ("white", "eye", "Same: you decide"),
+                                         ("peach", "undo-2", "Worse: roll back"),
+                                         ("white", "hourglass", "Costly: asks you first")]):
+        x, y = 1070 + (k % 2) * 235, 786 + (k // 2) * 66
+        s.box(x, y, 225, 56, kind, r=12, width=1.5)
+        plain_icon(s, icon, x + 14, y + 16, 22, TINT[kind])
+        s.text(t, x + 46, y + 34, 15, LC["ink"], 500, "start")
+    s.arrow("M1010,505 L1046,505")
+    for y in (570, 652):
+        s.arrow(f"M1300,{y} L1300,{y + 10}")
+
+    # 3. context hub
+    lane(s, 990, 570, "database", "LangSmith Context Hub", "two versioned repos per tier: memory and knowledge")
+    s.arrow("M875,782 L875,1046")
+    s.arrow("M1300,930 L1300,1046")
+    s.text("Memory", 500, 1074, 19, LC["ink"], 600, "start")
+    s.text("recalled in a chat, not tested", 590, 1074, 15, LC["sub"], 400, "start")
+    s.text("Knowledge", 980, 1074, 19, LC["ink"], 600, "start")
+    s.text("tested, then latest → staging → production", 1100, 1074, 15, LC["sub"], 400, "start")
+    tiers = [("building-2", "Company", "read by everyone"), ("users", "Team", "read by its members"),
+             ("user-round", "Person", "read by that person's agents"), ("bot", "Agent", "one agent setup only")]
+    for k, (icon, name, who) in enumerate(tiers):
+        x, y = 50 + k * 40, 1090 + k * 96
+        s.box(x, y, 1550 - x, 84, "white", r=14, width=1.5)
+        plain_icon(s, icon, x + 18, y + 18, 26, TINT["white"])
+        s.text(name, x + 56, y + 38, 19, LC["ink"], 600, "start")
+        s.text(who, x + 56, y + 62, 15, LC["sub"], 400, "start")
+        s.box(500, y + 10, 460, 64, "blue", r=10, width=1.5)
+        items(s, 518, y + 48, [("user-round", "Profile"), ("file-text", "Facts"), ("history", "Past sessions"),
+                               ("notebook-pen", "Notes")], TINT["blue"])
+        s.box(980, y + 10, 550, 64, "green", r=10, width=1.5)
+        items(s, 998, y + 48, [("workflow", "Workflows"), ("book-open", "Domains"), ("list-checks", "Standard work"),
+                               ("target", "Goals")], TINT["green"])
+    s.text("An agent reads its own tier and every tier above it. A lesson is saved in the narrowest tier where it "
+           "is true, and only if every reader of that tier could already see its evidence.", 50, 1500, 15,
+           LC["sub"], 400, "start")
+    s.text("Profile preferences are also written into the instructions. The curator reads memory while it "
+           "reviews, so a habit seen in more chats can become knowledge.", 50, 1526, 15, LC["sub"], 400, "start")
+
+    # 4. approve and load
+    s.box(500, 1600, 420, 110, "purple")
+    plain_icon(s, "badge-check", 524, 1626, 30, TINT["purple"])
+    s.text("Owner approves", 568, 1646, 21, LC["ink"], 600, "start")
+    s.text("staging becomes production,", 568, 1674, 15, LC["sub"], 400, "start")
+    s.text("by asking their own agent", 568, 1696, 15, LC["sub"], 400, "start")
+    s.box(960, 1600, 590, 110, "green")
+    plain_icon(s, "share-2", 984, 1626, 30, TINT["green"])
+    s.text("Every agent loads its tiers", 1028, 1646, 21, LC["ink"], 600, "start")
+    s.text("knowledge and preferences: into CLAUDE.md or AGENTS.md, and skills", 1028, 1674, 15, LC["sub"], 400,
+           "start")
+    s.text("the rest of memory: by recall, when it is needed", 1028, 1696, 15, LC["sub"], 400, "start")
+    s.arrow("M710,1560 L710,1596")
+    s.arrow("M920,1655 L956,1655")
+    s.arrow("M1255,1710 L1255,1745 L14,1745 L14,250 L46,250")
     for k, (kind, t) in enumerate([("peach", "Andon: catch"), ("blue", "Kaizen: curate"),
                                    ("purple", "Jidoka: prove, approve"), ("green", "Yokoten: share")]):
         x = 330 + k * 250
-        s.box(x, 1150, 22, 22, kind, r=5, width=1.5)
-        s.text(t, x + 32, 1168, 17, LC["ink"], 400, "start")
+        s.box(x, 1784, 22, 22, kind, r=5, width=1.5)
+        s.text(t, x + 32, 1802, 17, LC["ink"], 400, "start")
     s.save("architecture-light.svg")
 
 
