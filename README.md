@@ -56,9 +56,7 @@ A change ships only after it is replayed on past mistakes and approved by its ow
 
 ## Use it
 
-Ask your agent:
-
-| | |
+| Ask your agent | What happens |
 |---|---|
 | "What does the knowledge factory know about me?" | your workflows, domains, rules and memory |
 | "What is waiting for my approval?" | changes ready for your yes |

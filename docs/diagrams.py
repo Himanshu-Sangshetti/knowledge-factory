@@ -51,11 +51,11 @@ class Svg:
         self.parts.append(f'<path transform="translate({x},{y}) scale({size / 24})" d="{icon_path(name)}" fill="{col}"/>')
 
     def chip(self, label, x, y, logo=None):
-        w = 14 + (28 if logo else 0) + len(label) * 8.4 + 14
+        w = 14 + (28 if logo else 0) + len(label) * 9 + 14
         self.card(x, y, w, 36, fill=self.c["bg"], r=18)
         if logo:
             self.logo(logo, x + 13, y + 8, 20)
-        self.text(label, x + 14 + (28 if logo else 0), y + 23, 15, self.c["text"], 600)
+        self.text(label, x + 14 + (28 if logo else 0), y + 24, 16, self.c["text"], 600)
 
     def num(self, n, x, y, acc=False):
         self.parts.append(f'<circle cx="{x}" cy="{y}" r="15" fill="{self.c["acc"] if acc else self.c["text"]}"/>')
@@ -77,134 +77,120 @@ class Svg:
 
 def overview(theme):
     """The whole loop: a company's people and agents, the factory, what each agent gets back."""
-    s = Svg(1600, 700, theme)
+    s = Svg(1200, 640, theme)
     c = s.c
-    s.card(40, 60, 430, 540)
-    s.text("YOUR COMPANY", 70, 104, 14, c["mut"], 700)
-    s.text("People work with their own agents", 70, 134, 20, c["ink"], 700)
+    s.card(20, 40, 330, 520)
+    s.text("YOUR COMPANY", 44, 80, 15, c["mut"], 700)
+    s.text("People and their agents", 44, 110, 21, c["ink"], 700)
     people = [("M", "Maya", "Finance", ["claude", "codex"]), ("O", "Omar", "Finance", ["claude"]),
               ("L", "Li", "Sales", ["opencode"]), ("Y", "You", "Product", ["claude", "codex"])]
     for i, (ini, name, team, agents) in enumerate(people):
-        y = 170 + i * 98
-        s.card(64, y, 382, 82, fill=c["bg"])
-        s.parts.append(f'<circle cx="104" cy="{y + 41}" r="22" fill="{c["acc"] if name == "You" else c["text"]}"/>')
-        s.text(ini, 104, y + 47, 17, c["card"] if name != "You" else "#ffffff", 700, "middle")
-        s.text(name, 140, y + 36, 17, c["ink"], 700)
-        s.text(f"{team} team", 140, y + 60, 14, c["mut"])
+        y = 136 + i * 90
+        you = name == "You"
+        s.card(40, y, 290, 76, fill=c["bg"])
+        s.parts.append(f'<circle cx="78" cy="{y + 38}" r="21" fill="{c["acc"] if you else c["text"]}"/>')
+        s.text(ini, 78, y + 45, 18, "#ffffff" if you else c["card"], 700, "middle")
+        s.text(name, 112, y + 34, 19, c["ink"], 700)
+        s.text(team, 112, y + 58, 16, c["mut"])
         for j, a in enumerate(agents):
-            s.logo(a, 400 - j * 38, y + 29, 24)
-    for k, (a, name) in enumerate([("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")]):
-        s.logo(a, 70 + k * 128, 562, 18, c["mut"])
-        s.text(name, 94 + k * 128, 577, 14, c["mut"], 500)
-    s.card(540, 40, 520, 580, stroke=c["acc"], width=2.5)
-    s.text("KNOWLEDGE FACTORY", 570, 84, 14, c["acc"], 700)
-    s.text("Runs every night", 570, 114, 20, c["ink"], 700)
-    s.logo("langchain", 1004, 86, 30, c["acc"])
-    steps = [("Catch", "a reader agent finds where agents fell short", "LangSmith traces"),
-             ("Curate", "groups the same mistake across people, writes the fix", "Deep Agents"),
-             ("Prove", "replays past mistakes with old vs new knowledge", "LangSmith experiments"),
-             ("Approve", "the owner of that knowledge says yes", "a person"),
-             ("Share", "loads into the agents of the right people", "Context Hub")]
-    for i, (name, what, tool) in enumerate(steps):
-        y = 146 + i * 92
+            s.logo(a, 290 - j * 38, y + 26, 26)
+    for x, (a, name) in zip((44, 168, 248), [("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")]):
+        s.logo(a, x, 522, 18, c["mut"])
+        s.text(name, x + 23, 536, 14, c["mut"], 500)
+    s.card(400, 20, 400, 560, stroke=c["acc"], width=2.5)
+    s.text("KNOWLEDGE FACTORY", 428, 62, 15, c["acc"], 700)
+    s.text("Every night", 428, 92, 21, c["ink"], 700)
+    s.logo("langchain", 746, 62, 30, c["acc"])
+    steps = [("Catch", "finds where agents fell short"), ("Curate", "groups mistakes, writes the fix"),
+             ("Prove", "replays past mistakes, old vs new"), ("Approve", "the owner says yes"),
+             ("Share", "loads into the right agents")]
+    for i, (name, what) in enumerate(steps):
+        y = 122 + i * 90
         if i < 4:
-            s.parts.append(f'<line x1="586" y1="{y + 41}" x2="586" y2="{y + 103}" stroke="{c["line"]}" stroke-width="2"/>')
-        s.num(i + 1, 586, y + 26, acc=(i == 1))
-        s.text(name, 614, y + 32, 19, c["acc"] if i == 1 else c["ink"], 700)
-        s.text(what, 614, y + 56, 15, c["text"])
-        s.text(tool, 614, y + 77, 13, c["mut"], 500)
-    s.card(1130, 60, 430, 540)
-    s.text("WHAT EACH AGENT GETS", 1160, 104, 14, c["mut"], 700)
-    s.text("Only what its person may see", 1160, 134, 20, c["ink"], 700)
-    layers = [("Company knowledge", "everyone"), ("Team knowledge", "your team only"),
-              ("Your knowledge + memory", "only you"), ("Your agent's own setup", "that agent only")]
+            s.parts.append(f'<line x1="444" y1="{y + 41}" x2="444" y2="{y + 101}" stroke="{c["line"]}" stroke-width="2"/>')
+        s.num(i + 1, 444, y + 26, acc=(i == 1))
+        s.text(name, 474, y + 32, 21, c["acc"] if i == 1 else c["ink"], 700)
+        s.text(what, 474, y + 58, 17, c["text"])
+    s.card(850, 40, 330, 520)
+    s.text("EACH AGENT GETS", 874, 80, 15, c["mut"], 700)
+    s.text("What its person may see", 874, 110, 21, c["ink"], 700)
+    layers = [("Company", "everyone"), ("Team", "your team"), ("Yours + memory", "only you"), ("Your agent's setup", "that agent")]
     for i, (name, who) in enumerate(layers):
-        y = 170 + i * 98
+        y = 136 + i * 90
         acc = i == 2
-        s.card(1154, y, 382, 82, fill=c["acc_soft"] if acc else c["bg"], stroke=c["acc"] if acc else c["line"])
-        s.text(name, 1176, y + 36, 17, c["acc"] if acc else c["ink"], 700)
-        s.text(who, 1176, y + 60, 14, c["mut"])
-    s.text("Workflows, domain knowledge, rules, memory.", 1160, 578, 15, c["mut"])
-    s.arrow("M470,330 L536,330", c["acc"])
-    s.text("chats", 503, 316, 13, c["mut"], 500, "middle")
-    s.arrow("M1060,330 L1126,330", c["acc"])
-    s.text("tested", 1095, 316, 13, c["mut"], 500, "middle")
-    s.arrow("M1345,600 L1345,650 L255,650 L255,604", c["mut"], dashed=True)
-    s.text("the next session starts with it", 800, 676, 15, c["mut"], 500, "middle")
+        s.card(870, y, 290, 76, fill=c["acc_soft"] if acc else c["bg"], stroke=c["acc"] if acc else c["line"])
+        s.text(name, 892, y + 34, 19, c["acc"] if acc else c["ink"], 700)
+        s.text(who, 892, y + 58, 16, c["mut"])
+    s.text("workflows · domains · rules", 874, 537, 15, c["mut"], 500)
+    s.arrow("M350,300 L396,300", c["acc"])
+    s.arrow("M800,300 L846,300", c["acc"])
+    s.arrow("M1015,560 L1015,606 L185,606 L185,564", c["mut"], dashed=True)
+    s.text("the next session starts with it", 600, 630, 16, c["mut"], 500, "middle")
     s.save(f"overview-{theme}.svg")
 
 
 def curator(theme):
     """Inside the curator: from moments to the right kind of fix, with the checks every write passes."""
-    s = Svg(1600, 640, theme)
+    s = Svg(1200, 600, theme)
     c = s.c
-    s.text("INSIDE THE CURATOR", 40, 56, 14, c["acc"], 700)
-    s.text("From the moments agents fell short, to the right fix", 40, 88, 24, c["ink"], 700)
-    s.card(40, 120, 380, 460)
-    s.text("What it reads", 64, 158, 18, c["ink"], 700)
-    s.lines(["Moments the reader found: a", "correction, frustration, the same", "ask twice, a preference, a routine",
-             "done by hand."], 64, 190, 15, c["text"])
-    s.text("Where the work lives", 64, 310, 18, c["ink"], 700)
+    s.text("INSIDE THE CURATOR", 20, 44, 15, c["acc"], 700)
+    s.text("From mistakes to the right fix", 20, 76, 25, c["ink"], 700)
+    s.card(20, 100, 330, 440)
+    s.text("It reads", 44, 138, 20, c["ink"], 700)
+    s.lines(["where agents fell short:", "corrections, frustration,", "the same ask twice"], 44, 170, 17, c["text"], 25)
+    s.text("and where work lives", 44, 270, 20, c["ink"], 700)
     for j, (logo, name) in enumerate([("notion", "Notion"), ("github", "GitHub"), ("googledrive", "Drive"),
-                                      ("modelcontextprotocol", "any MCP")]):
-        s.chip(name, 64 + (j % 2) * 170, 330 + (j // 2) * 48, logo)
-    s.lines(["Read-only. Every result keeps", "its access label."], 64, 470, 15)
-    s.card(470, 120, 520, 460, stroke=c["acc"], width=2.5)
-    for i, (name, what) in enumerate([("Cluster", "the same mistake across chats and people"),
-                                      ("Diagnose", "ask why until the cause is clear"),
-                                      ("Write", "only what repeats: 2+ chats or 3+ moments"),
-                                      ("Account", "every cluster ends with an outcome")]):
-        y = 150 + i * 104
+                                      ("modelcontextprotocol", "MCP")]):
+        s.chip(name, 44 + (j % 2) * 140, 292 + (j // 2) * 50, logo)
+    s.lines(["read-only, access kept"], 44, 420, 16, c["mut"])
+    s.card(400, 100, 400, 440, stroke=c["acc"], width=2.5)
+    for i, (name, what) in enumerate([("Cluster", "same mistake, many chats"), ("Diagnose", "ask why until clear"),
+                                      ("Write", "only what repeats"), ("Account", "every cluster has an outcome")]):
+        y = 126 + i * 100
         if i < 3:
-            s.parts.append(f'<line x1="506" y1="{y + 41}" x2="506" y2="{y + 115}" stroke="{c["line"]}" stroke-width="2"/>')
-        s.num(i + 1, 506, y + 26, acc=(i == 1))
-        s.text(name, 534, y + 32, 19, c["acc"] if i == 1 else c["ink"], 700)
-        s.text(what, 534, y + 58, 15, c["text"])
-    outs = [("Workflow", "a step in one kind of work was missing"),
-            ("Domain knowledge", "the agent did not understand the field"),
-            ("Standard work", "the same failure across many tasks"),
-            ("Memory", "how a person likes things done"),
-            ("Dropped", "a tool glitch or a one-off")]
-    s.text("What it becomes", 1040, 146, 18, c["ink"], 700)
+            s.parts.append(f'<line x1="444" y1="{y + 41}" x2="444" y2="{y + 111}" stroke="{c["line"]}" stroke-width="2"/>')
+        s.num(i + 1, 444, y + 26, acc=(i == 1))
+        s.text(name, 474, y + 32, 21, c["acc"] if i == 1 else c["ink"], 700)
+        s.text(what, 474, y + 58, 17, c["text"])
+    outs = [("Workflow", "a step was missing"), ("Domain", "the field was misread"), ("Standard work", "fails across tasks"),
+            ("Memory", "a person's preference"), ("Dropped", "a glitch or one-off")]
+    s.text("It becomes", 850, 128, 20, c["ink"], 700)
     for i, (name, why) in enumerate(outs):
-        y = 166 + i * 82
-        s.card(1040, y, 520, 68, dashed=(name == "Dropped"))
-        s.text(name, 1062, y + 29, 17, c["ink"], 700)
-        s.text(why, 1062, y + 52, 14, c["mut"])
-    s.arrow("M420,350 L466,350", c["acc"])
-    s.arrow("M990,350 L1036,350", c["acc"])
-    s.text("Checked in code on every write: evidence it was shown · its readers could already see it · within limits",
-           800, 616, 15, c["mut"], 500, "middle")
+        y = 146 + i * 80
+        s.card(850, y, 330, 68, dashed=(name == "Dropped"))
+        s.text(name, 872, y + 30, 19, c["ink"], 700)
+        s.text(why, 872, y + 54, 16, c["mut"])
+    s.arrow("M350,320 L396,320", c["acc"])
+    s.arrow("M800,320 L846,320", c["acc"])
+    s.text("Checked in code: real evidence · readers could see it · within limits", 600, 580, 17, c["mut"], 500, "middle")
     s.save(f"curator-{theme}.svg")
 
 
 def access(theme):
     """Who sees what: company, teams, people, agents."""
-    s = Svg(1600, 520, theme)
+    s = Svg(1200, 470, theme)
     c = s.c
-    s.text("WHO SEES WHAT", 40, 56, 14, c["acc"], 700)
-    s.text("Knowledge only reaches people who could already see what it was built from", 40, 88, 24, c["ink"], 700)
-    s.card(640, 120, 320, 74)
-    s.text("Company", 800, 152, 18, c["ink"], 700, "middle")
-    s.text("everyone", 800, 176, 14, c["mut"], 400, "middle")
-    for x, team in ((260, "Finance team"), (1020, "Sales team")):
-        s.card(x, 240, 320, 74)
-        s.text(team, x + 160, 272, 18, c["ink"], 700, "middle")
-        s.text("its members", x + 160, 296, 14, c["mut"], 400, "middle")
-    people = [(80, "Maya", True, ["claude", "codex"]), (400, "Omar", False, ["claude"]),
-              (900, "Li", False, ["opencode"]), (1220, "Ana", False, ["codex"])]
+    s.text("WHO SEES WHAT", 20, 44, 15, c["acc"], 700)
+    s.text("Knowledge reaches only people who could see its source", 20, 76, 25, c["ink"], 700)
+    s.card(480, 104, 240, 70)
+    s.text("Company", 600, 134, 20, c["ink"], 700, "middle")
+    s.text("everyone", 600, 158, 16, c["mut"], 400, "middle")
+    for x, team in ((180, "Finance"), (780, "Sales")):
+        s.card(x, 214, 240, 70)
+        s.text(team, x + 120, 244, 20, c["ink"], 700, "middle")
+        s.text("its members", x + 120, 268, 16, c["mut"], 400, "middle")
+    people = [(20, "Maya", True, ["claude", "codex"]), (310, "Omar", False, ["claude"]),
+              (620, "Li", False, ["opencode"]), (910, "Ana", False, ["codex"])]
     for x, name, acc, agents in people:
-        s.card(x, 370, 280, 90, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
-        s.text(name, x + 22, 405, 18, c["acc"] if acc else c["ink"], 700)
-        s.text("loads company, finance, her own" if acc else "only them and their agents", x + 22, 432, 14,
-               c["acc"] if acc else c["mut"])
+        s.card(x, 330, 270, 86, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
+        s.text(name, x + 20, 366, 20, c["acc"] if acc else c["ink"], 700)
+        s.text("loads company, finance, hers" if acc else "only them", x + 20, 394, 16, c["acc"] if acc else c["mut"])
         for j, a in enumerate(agents):
-            s.logo(a, x + 236 - j * 34, 388, 22)
-    for d in ("M720,194 L470,236", "M880,194 L1130,236", "M380,314 L240,366", "M460,314 L520,366",
-              "M1140,314 L1060,366", "M1220,314 L1340,366"):
+            s.logo(a, x + 226 - j * 36, 346, 24)
+    for d in ("M540,174 L340,210", "M660,174 L860,210", "M270,284 L170,326", "M330,284 L430,326",
+              "M870,284 L770,326", "M930,284 L1030,326"):
         s.arrow(d, c["mut"])
-    s.text("A private chat alone never shapes team or company knowledge. Shared knowledge needs evidence the whole team can see.",
-           800, 500, 15, c["mut"], 500, "middle")
+    s.text("A private chat alone never shapes shared knowledge.", 600, 452, 17, c["mut"], 500, "middle")
     s.save(f"access-{theme}.svg")
 
 
