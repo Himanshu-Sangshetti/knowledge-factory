@@ -1,0 +1,300 @@
+"""End-to-end scenarios: each test walks one real flow through the factory.
+
+LangSmith and the model are replaced by stand-ins (fakes.py, a scripted model); everything else is
+the code that runs in production.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import subprocess
+import sys
+
+import pytest
+from langchain_core.messages import AIMessage
+from pydantic import BaseModel
+
+from fakes import FakeLangSmith
+from knowledge_factory import memory, people, replay, subscription, traces
+from knowledge_factory.config import Org
+from knowledge_factory.curator import make_tools
+from knowledge_factory.hub import Store
+from knowledge_factory.sync import sync
+
+SKILL = "---\nname: fiscal-year\ndescription: Use for any question about a fiscal year.\n---\n\n1. FY2024 is Jul 2023 to Jun 2024.\n"
+MAYA, OMAR, LI = (traces.pseudonym(p) for p in ("maya", "omar", "li"))
+ORG = Org({MAYA: ("finance",), OMAR: ("finance",), LI: ("sales",)}, {}, "acme")
+FIN = "team:finance"
+
+
+def reader(thread, turns):
+    """Stands in for the reader agent: "No, ..." right after an agent reply is a correction."""
+    out, n, after = [], 0, False
+    for role, text in turns:
+        if role in ("agent", "tool"):
+            after = True
+            continue
+        if after and text.startswith("No"):
+            out.append({"turn": n, "kind": "correction", "wanted": text, "quote": text})
+        n, after = n + 1, False
+    return out
+
+
+@pytest.fixture
+def ls(monkeypatch, tmp_path):
+    monkeypatch.setenv("KF_TRACE_PROJECTS", "claude-code")
+    monkeypatch.setenv("OPENWIKI_CONFIG_DIR", str(tmp_path / "none"))
+    monkeypatch.setattr("knowledge_factory.curator.default_reader", lambda: reader)
+    monkeypatch.setattr("knowledge_factory.config.HOME", tmp_path / "home")
+    monkeypatch.delenv("KF_PERSON", raising=False)
+    return FakeLangSmith()
+
+
+def chat(ls, person, thread, visibility=None, followup="No, our FY runs July to June."):
+    meta = {"thread_id": thread, "user": person, **({"kf_visibility": visibility} if visibility else {})}
+    ls.add_run("claude-code", {"messages": [{"role": "user", "content": "What was revenue in FY2024?"}]},
+               {"messages": [{"role": "assistant", "content": "Revenue in FY2024 was $477.18."}]}, meta, minutes_ago=30)
+    ls.add_run("claude-code", {"messages": [{"role": "user", "content": followup}]},
+               {"messages": [{"role": "assistant", "content": "Sorry, it is $437.58."}]}, meta, minutes_ago=29)
+
+
+def curator(path=f"{FIN}/skills/fiscal-year/SKILL.md"):
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+
+    class Scripted(GenericFakeChatModel):
+        def bind_tools(self, tools, **kw):
+            return self
+
+    return Scripted(messages=iter([
+        AIMessage("", tool_calls=[{"name": "review_signals", "args": {}, "id": "1"}]),
+        AIMessage("", tool_calls=[{"name": "write_knowledge", "id": "2", "args": {
+            "path": path, "content": SKILL, "reason": "two people corrected it", "evidence": ["t-1", "t-2"]}}]),
+        AIMessage("Added the fiscal-year workflow."),
+    ]))
+
+
+def knows(knowledge, request, folder=""):
+    return "July to June" if "Jul" in knowledge else "calendar year"
+
+
+def nightly(ls, monkeypatch, judge, store, approval="person"):
+    from knowledge_factory.loop import run
+
+    monkeypatch.setenv("KF_APPROVAL", approval)
+    return run(curator(), ORG, store, client=ls, answer=knows, judge=judge, reader=reader)
+
+
+def tools(ls, org=ORG):
+    ts, _ = make_tools(Store("acme", ls), ls, org)
+    return {t.name: t for t in ts}
+
+
+def write(t, path, content, evidence):
+    return t["write_knowledge"].invoke({"path": path, "content": content, "reason": "r", "evidence": evidence})
+
+
+def test_a_team_correction_becomes_a_tested_workflow_that_only_that_team_loads(ls, monkeypatch, tmp_path):
+    chat(ls, "maya", "t-1", FIN)
+    chat(ls, "omar", "t-2", FIN)
+    store = Store("acme", ls)
+    rep = nightly(ls, monkeypatch, lambda case, answer: 1.0 if "July" in answer else 0.0, store)
+    assert rep.results[FIN].keep and store.kb(FIN).version("staging")
+    assert "skills/fiscal-year/SKILL.md" in people.pending(ORG, store, MAYA)
+    assert people.approve(ORG, store, LI, FIN) == f"You do not approve {FIN}."
+    assert people.approve(ORG, store, MAYA, FIN).startswith(f"Approved: {FIN} is live")
+    for who in (MAYA, LI):
+        people.pull_here(ORG, store, who, "claude-code", tmp_path / who)
+    assert (tmp_path / MAYA / ".claude/skills/fiscal-year/SKILL.md").read_text() == SKILL
+    assert not (tmp_path / LI / ".claude/skills/fiscal-year").exists()  # sales never loads finance
+
+
+def test_private_chats_never_reach_people_who_could_not_see_them(ls):
+    chat(ls, "maya", "t-1")  # private to Maya
+    chat(ls, "li", "t-2")
+    t = tools(ls)
+    t["review_signals"].invoke({})
+    assert "visible to everyone in team:finance" in write(t, f"{FIN}/goals.md", "- x\n", ["t-1"])
+    assert "visible to everyone in org" in write(t, "org/goals.md", "- x\n", ["t-1", "t-2"])
+    assert "not visible to" in write(t, f"person:{LI}/goals.md", "- x\n", ["t-1"])
+    assert write(t, f"person:{MAYA}/goals.md", "- Close Q3.\n", ["t-1"]).startswith("Saved")
+    assert "not shown to you" in write(t, f"person:{MAYA}/goals.md", "- y\n", ["t-9"])
+    assert "Facts and preferences go to memory" in write(t, f"person:{MAYA}/memory.md", "- y\n", ["t-1"])
+    assert "A single fact is not a domain" in write(t, f"person:{MAYA}/domain/fy.md", "- FY is Jul-Jun.\n", ["t-1"])
+
+
+def test_a_change_is_kept_only_when_the_test_shows_it_helps(ls, monkeypatch):
+    chat(ls, "maya", "t-1", FIN)
+    chat(ls, "omar", "t-2", FIN)
+    helps = nightly(ls, monkeypatch, lambda case, answer: 1.0 if "July" in answer else 0.0, Store("acme", ls))
+    assert helps.results[FIN].keep
+
+    store = Store("acme", FakeLangSmith())
+    ls2 = store.client
+    chat(ls2, "maya", "t-1", FIN)
+    chat(ls2, "omar", "t-2", FIN)
+    from knowledge_factory.loop import run
+
+    broke = run(curator(), ORG, store, client=ls2, answer=knows, judge=lambda c, a: 1.0 if "calendar" in a else 0.0,
+                reader=reader)
+    assert not broke.results[FIN].keep and "skills/fiscal-year/SKILL.md" not in store.kb(FIN).pull().files
+
+    store = Store("acme", FakeLangSmith())
+    chat(store.client, "maya", "t-1", FIN)
+    chat(store.client, "omar", "t-2", FIN)
+    unsure = run(curator(), ORG, store, client=store.client, answer=knows, judge=lambda c, a: 0.0, reader=reader)
+    assert unsure.results[FIN].untestable and "could not judge" in people.pending(ORG, store, MAYA)
+
+    store = Store("acme", FakeLangSmith())
+    chat(store.client, "maya", "t-1", FIN)
+    chat(store.client, "omar", "t-2", FIN)
+    monkeypatch.setenv("KF_REPLAY_ASK_OVER", "1")
+    costly = run(curator(), ORG, store, client=store.client, answer=knows, judge=lambda c, a: 0.0, reader=reader)
+    assert "waiting for an OK" in costly.waiting[0] and people.approve_test(ORG, store, MAYA, FIN).startswith("OK.")
+
+
+def test_memory_is_noted_by_day_and_dreamed_by_night_without_losing_anything(ls):
+    class RemoveDoc(BaseModel):
+        json_doc_id: str
+
+    class Manager:
+        def __init__(self, schemas, wipe=False):
+            self.schemas, self.wipe = schemas, wipe
+
+        def invoke(self, state):
+            if memory.Profile in self.schemas:
+                return [("profile", memory.Profile(preferences=["Wants a yes or no first."]))]
+            if self.wipe:
+                return []
+            return [("f-0", RemoveDoc(json_doc_id="f-0")), ("x", memory.Fact(content="Runs Postgres 16."))]
+
+    mem = Store("acme", ls).mem(f"person:{MAYA}")
+    mem.save({**memory.empty(), "facts": [{"id": "f-0", "content": "Runs Postgres 14."}]})
+    mem.note("Moved to Postgres 16.")
+    mem.note("Wants a yes or no first.")
+    assert memory.dream(mem, None, "person", manager=lambda m, schemas, **kw: Manager(schemas))["changed"]
+    data = mem.load()
+    assert data["notes"] == [] and data["profile"]["preferences"] == ["Wants a yes or no first."]
+    assert [f["content"] for f in data["facts"]] == ["Runs Postgres 16."]
+
+    mem.save({**data, "facts": [{"id": f"f-{i}", "content": f"fact {i}"} for i in range(4)]})
+    mem.note("Something new.")
+    out = memory.dream(mem, None, "person", manager=lambda m, schemas, **kw: Manager(schemas, wipe=True))
+    assert not out["changed"] and len(mem.load()["facts"]) == 4 and mem.load()["notes"]  # a bad dream changes nothing
+
+
+def test_people_share_approve_and_recall_by_asking_their_agent(ls, monkeypatch, tmp_path):
+    import anyio
+
+    from knowledge_factory.mcp_server import build
+
+    cfg = tmp_path / "kf.toml"
+    cfg.write_text('hub_prefix = "acme"\n[people]\nmaya = ["finance"]\nomar = ["finance"]\nli = ["sales"]\n'
+                   '[owners]\n"team:finance" = ["omar"]\n')
+    monkeypatch.setenv("KF_CONFIG", str(cfg))
+    store = Store("acme", ls)
+    store.kb(f"person:{MAYA}").push({"skills/fiscal-year/SKILL.md": SKILL})
+    store.kb(f"person:{MAYA}").promote(store.kb(f"person:{MAYA}").pull().commit)
+    store.mem(FIN).note("Month-end close runs on the 3rd working day.")
+    server = build(client=ls)
+
+    async def ask(person, tool, args=None):
+        monkeypatch.setenv("KF_PERSON", person)
+        return str(await server.call_tool(tool, args or {}))
+
+    shared = anyio.run(ask, "maya", "share_knowledge", {"name": "fiscal-year", "to": FIN})
+    assert "goes live when an approver" in shared
+    assert "Nothing is waiting" in anyio.run(ask, "maya", "pending_approvals")  # Omar owns finance
+    assert "fiscal-year" in anyio.run(ask, "omar", "pending_approvals")
+    assert "is live" in anyio.run(ask, "omar", "approve_knowledge", {"scope": FIN})
+    assert "Month-end close" in anyio.run(ask, "maya", "recall", {"query": "close"})
+    assert "Month-end close" not in anyio.run(ask, "li", "recall", {"query": "close"})
+    anyio.run(ask, "maya", "remember", {"text": "Wants short replies."})
+    assert store.mem(f"person:{MAYA}").load()["notes"][0]["text"] == "Wants short replies."
+
+
+def test_chats_are_read_whole_and_only_what_the_person_said_counts(ls):
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    from knowledge_factory.reader import chunks, make_reader
+
+    meta = {"thread_id": "t-h", "user": "maya"}
+    ls.add_run("claude-code", {"messages": [{"role": "user", "content": "Summarise Q3"}]},
+               {"messages": [{"role": "assistant", "content": "Q3 was up 4%."}]}, meta, minutes_ago=30)
+    for i in range(3):
+        ls.add_run("claude-code", {"messages": [{"role": "user", "content": "Stop hook feedback:\nrun the checks"}]},
+                   {"messages": [{"role": "assistant", "content": "Done."}]}, meta, minutes_ago=29 - i)
+    ls.add_run("claude-code", {"messages": [{"role": "user", "content": "Summarise Q3"}]},
+               {"messages": [{"role": "assistant", "content": "x"}]}, {**meta, "imported": True}, minutes_ago=30)
+    c = traces.recent_conversations(ls, ["claude-code"], 24, reader=reader)[0]
+    assert c["followups"] == [] and not any("Stop hook" in ln for ln in c["lines"])
+
+    found = '[{"turn": 1, "kind": "frustration", "wanted": "a yes or no first", "quote": "done or not?"}]'
+    model = FakeListChatModel(responses=[found, "[]", "[]"])
+    read = make_reader(model)
+    turns = [("user", "set it up"), ("agent", "Long summary " * 50), ("tool", "Bash: ls"), ("user", "done or not?")]
+    assert read("t-9", turns)[0]["wanted"] == "a yes or no first"
+    assert "agent called: Bash: ls" in chunks(turns, 0)[0][1] and "Long summary " * 50 in chunks(turns, 0)[0][1]
+
+    case = replay.cases_from([{"thread": "t", "person": MAYA, "signals": ["correction"], "folder": "/w",
+                               "request": "Explain it", "followups": ["Show the code", "No, file and line"],
+                               "lines": [f"{MAYA}: Explain it", "agent: It plans.", f"{MAYA}: Show the code",
+                                         "agent: In prompts.", f"{MAYA}: No, file and line"],
+                               "moments": [{"turn": 2, "kind": "correction", "wanted": "file and line"}]}])[0]
+    assert case.request.startswith("Earlier in this conversation:") and case.problem == "No, file and line"
+
+
+def test_it_runs_on_a_claude_plan_and_stops_cleanly_at_a_usage_limit(monkeypatch, tmp_path, capsys):
+    from knowledge_factory import cli
+
+    seen = {}
+
+    def claude(prompt, **kw):
+        seen.update(kw, prompt=prompt)
+        return {"result": "done", "usage": {"input_tokens": 4, "output_tokens": 1}}
+
+    monkeypatch.setattr(subscription, "claude", claude)
+    counted = []
+    assert replay.agent_target("sonnet", counted.append)("FY is Jul-Jun.", "FY2024 revenue?", str(tmp_path)) == "done"
+    assert "Read,Grep,Glob" in seen["extra"] and str(tmp_path) in seen["extra"] and counted == [5]
+
+    monkeypatch.undo()  # back to the real claude(), with a usage limit coming back from the CLI
+    limit = subprocess.CompletedProcess([], 1, stdout='{"is_error": true, "result": "You\'ve hit your limit"}', stderr="")
+    monkeypatch.setattr(subscription.subprocess, "run", lambda *a, **k: limit)
+    with pytest.raises(subscription.SubscriptionError):
+        subscription.claude("hi")
+    monkeypatch.setattr(cli, "parser", lambda: type("P", (), {"parse_args": lambda self, a: type(
+        "A", (), {"fn": staticmethod(lambda a: subscription.claude("hi"))})()})())
+    assert cli.main([]) == 2 and "Nothing was shipped" in capsys.readouterr().err
+
+
+def test_setup_connects_every_agent_and_keeps_the_config_valid(monkeypatch, tmp_path):
+    import tomllib
+
+    from knowledge_factory import setup as s
+
+    before = 'hub_prefix = "acme"\n\n[connectors.openwiki]\nkind = "openwiki"\n\n[env]\nKF_PERSON = "old"\n'
+    data = tomllib.loads(s.set_env(before, {"KF_PERSON": "maya@acme.com"}))
+    assert data["env"]["KF_PERSON"] == "maya@acme.com" and data["connectors"]["openwiki"]["kind"] == "openwiki"
+    monkeypatch.setattr(s, "HOME", tmp_path / "kf")
+    monkeypatch.setattr(s.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(s.shutil, "which", lambda name: f"/bin/{name}")
+    log = s.setup("maya@acme.com", "k", dry=True)
+    assert any("claude mcp add -s user knowledge-factory" in ln for ln in log)
+    assert any("codex mcp add knowledge-factory" in ln for ln in log) and any("opencode.json" in ln for ln in log)
+    assert not any(tmp_path.iterdir())
+
+
+def test_the_flag_server_speaks_mcp_over_stdio():
+    import anyio
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    async def go():
+        params = StdioServerParameters(command=sys.executable, args=["-m", "knowledge_factory.cli", "flag-server"])
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
+            await session.initialize()
+            return [t.name for t in (await session.list_tools()).tools]
+
+    assert {"flag_knowledge", "recall", "remember", "share_knowledge", "approve_knowledge"} <= set(anyio.run(go))
+    assert sync({}, "claude", __import__("pathlib").Path(__import__("tempfile").mkdtemp()))["skills"] == []

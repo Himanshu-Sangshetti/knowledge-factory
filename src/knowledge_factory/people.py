@@ -1,0 +1,155 @@
+"""What a person does with the factory, by asking their agent: see what it knows, share a workflow,
+approve changes waiting for them, and pull the latest into this folder.
+
+Each function returns plain text for the agent to relay. Access follows the scopes: a person can
+share what they own, only into scopes they belong to or to another person, and only the approvers
+of a scope can move it to production.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from .config import Org, agent_name, label_scope
+from .hub import FILE, PENDING, PRODUCTION, REVIEW, SCOPE, Snapshot, Store
+
+LOCAL_SKILLS = (".claude/skills", ".agents/skills", ".opencode/skills")
+AGENT_TARGET = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}
+
+
+def _production(store: Store, scope: str) -> Snapshot:
+    kb = store.kb(scope)
+    return kb.pull(PRODUCTION) if kb.version(PRODUCTION) else Snapshot(None, {})
+
+
+def my_scopes(org: Org, who: str, agent: str = "") -> list[str]:
+    return org.scopes_of(who, agent)
+
+
+def what_you_know(org: Org, store: Store, who: str, agent: str = "") -> str:
+    out = []
+    for scope in my_scopes(org, who, agent):
+        files = sorted(p for p in _production(store, scope).files if not p.startswith("proposals/"))
+        from .memory import lines
+
+        memories = lines(scope, store.mem(scope).load())
+        if not files and not memories:
+            continue
+        skills = sorted({p.split("/")[1] for p in files if p.startswith("skills/")})
+        domain = [p[7:-3] for p in files if p.startswith("domain/")]
+        line = [f"## {scope}"]
+        if skills:
+            line.append("workflows: " + ", ".join(skills))
+        if domain:
+            line.append("domain: " + ", ".join(domain))
+        if "goals.md" in files:
+            line.append("goals: yes")
+        if memories:
+            line.append(f"memory: {len(memories)} items (preferences, facts, past sessions)")
+        out.append("\n".join(line))
+    return "\n\n".join(out) or "The factory has nothing for you yet."
+
+
+def _find(store: Store, who: str, agent: str, name: str, roots: list[Path]) -> dict[str, str]:
+    """A workflow or domain topic by name: from the person's own scopes first, then their local skill folders."""
+    for scope in (f"person:{who}", *([f"agent:{agent_name(who, agent)}"] if agent else [])):
+        files = store.kb(scope).pull().files
+        found = {p: c for p, c in files.items() if p.startswith(f"skills/{name}/") or p == f"domain/{name}.md"}
+        if found:
+            return found
+    for root in roots:
+        for base in LOCAL_SKILLS:
+            folder = root / base / name
+            if (folder / "SKILL.md").exists():
+                files = {f"skills/{name}/{f.name}": f.read_text() for f in folder.iterdir() if f.is_file()}
+                return {p: c for p, c in files.items() if FILE.match(p)}
+    return {}
+
+
+def share(org: Org, store: Store, who: str, name: str, to: str, agent: str = "", roots: list[Path] = ()) -> str:
+    target = label_scope(to.strip())
+    if not SCOPE.match(target):
+        return f"{to} is not a scope. Use org, team:<name>, or person:<their email>."
+    if target.startswith("team:") and target[5:] not in org.teams(who):
+        return f"You are not in {target}, so you cannot share into it."
+    roots = list(roots) or [Path.cwd(), Path.home()]
+    files = _find(store, who, agent, name.strip(), roots)
+    if not files:
+        return f"No workflow or domain topic named {name} in your knowledge or your skill folders."
+    kb = store.kb(target)
+    kb.push(files, parent=kb.pull().commit)
+    if who in org.approvers(target):
+        kb.promote(kb.pull().commit)
+        return f"Shared {name} into {target}. You approve that scope, so it is live now."
+    return f"Shared {name} into {target}. It goes live when an approver of {target} approves it."
+
+
+def pending(org: Org, store: Store, who: str) -> str:
+    scopes = ["org", *[f"team:{t}" for t in org.teams(who)], f"person:{who}", *[f"agent:{a}" for a in org.agents]]
+    out = []
+    for scope in scopes:
+        if who not in org.approvers(scope):
+            continue
+        latest, prod = store.kb(scope).pull(), _production(store, scope)
+        if latest.commit is None or latest.commit == prod.commit:
+            continue
+        test = json.loads(latest.files[PENDING]) if PENDING in latest.files else None
+        if test and not test.get("approved"):
+            out.append(f"## {scope}\nA new change needs testing first. The test replays {len(test['fix']) + len(test['rest'])} "
+                       f"past cases and costs about {test['estimate']:,} tokens. Say yes to run it tonight (approve_test).")
+            continue
+        changed = sorted(p for p in set(latest.files) | set(prod.files)
+                         if not p.startswith("proposals/") and latest.files.get(p) != prod.files.get(p))
+        if changed:
+            note = ""
+            if REVIEW in latest.files:
+                note = "\nThe test could not judge this change (" + json.loads(latest.files[REVIEW])["why"] + ") Read it, then approve or not."
+            out.append(f"## {scope}\n" + "\n".join(f"- {p}" for p in changed) + note)
+    return "\n\n".join(out) or "Nothing is waiting for your approval."
+
+
+def approve_test(org: Org, store: Store, who: str, scope: str) -> str:
+    scope = label_scope(scope.strip())
+    if who not in org.approvers(scope):
+        return f"You do not approve {scope}."
+    kb = store.kb(scope)
+    latest = kb.pull()
+    if PENDING not in latest.files:
+        return f"No test is waiting in {scope}."
+    test = {**json.loads(latest.files[PENDING]), "approved": True}
+    kb.push({PENDING: json.dumps(test)}, parent=latest.commit)
+    return f"OK. The test for {scope} runs tonight; the change goes live only if it wins and you approve."
+
+
+def approve(org: Org, store: Store, who: str, scope: str) -> str:
+    scope = label_scope(scope.strip())
+    if who not in org.approvers(scope):
+        return f"You do not approve {scope}."
+    kb = store.kb(scope)
+    latest = kb.pull()
+    if latest.commit is None:
+        return f"{scope} has nothing yet."
+    if PENDING in latest.files:
+        return f"{scope} has a change that has not been tested yet. Say yes to the test first (approve_test)."
+    if REVIEW in latest.files:
+        kb.push({REVIEW: None}, parent=latest.commit)
+        latest = kb.pull()
+    kb.promote(latest.commit)
+    return f"Approved: {scope} is live at {latest.commit[:8]}."
+
+
+def pull_here(org: Org, store: Store, who: str, agent: str, folder: Path) -> str:
+    """Write this person's live knowledge into the folder for the agent asking."""
+    from .sync import sync
+
+    target = AGENT_TARGET.get(agent, "agents")
+    scopes = my_scopes(org, who, agent)
+    snaps = {s: _production(store, s) for s in scopes}
+    out = sync(snaps, target, folder, {s: store.mem(s).load() for s in scopes})
+    return f"Updated {out['instructions']}; skills: {', '.join(out['skills']) or 'none'}."
+
+
+def agent_kind() -> str:
+    return os.environ.get("KF_AGENT_NAME", "")

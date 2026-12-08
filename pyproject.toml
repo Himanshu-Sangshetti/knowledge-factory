@@ -1,0 +1,35 @@
+[project]
+name = "knowledge-factory"
+version = "0.1.0"
+description = "A knowledge factory on LangChain: turn the moments your agents fall short into tested workflows, domain knowledge and memory, shared with the right people. Works with Claude Code, Codex, OpenCode and Deep Agents."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "deepagents>=0.7.44",
+    "langsmith>=0.16.7",
+    "langchain-core>=1.5",
+    "langchain>=1.5",
+    "mcp>=2.3",
+    "langmem>=0.0.30",
+]
+
+[project.optional-dependencies]
+ollama = ["langchain-ollama>=1.2.0"]
+anthropic = ["langchain-anthropic>=1.8.0"]
+groq = ["langchain-groq>=1.0"]
+google = ["langchain-google-genai>=3.0"]
+bench = ["langgraph-sdk>=0.4", "langchain-ollama>=1.2.0"]
+
+[project.scripts]
+kf = "knowledge_factory.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9.0"]
+
+[build-system]
+requires = ["uv_build>=0.11.14,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
