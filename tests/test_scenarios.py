@@ -282,7 +282,8 @@ def test_setup_connects_every_agent_and_keeps_the_config_valid(monkeypatch, tmp_
     log = s.setup("maya@acme.com", "k", dry=True)
     assert any("claude mcp add -s user knowledge-factory" in ln for ln in log)
     assert any("codex mcp add knowledge-factory" in ln for ln in log) and any("opencode.json" in ln for ln in log)
-    assert not any(tmp_path.iterdir())
+    assert not any(tmp_path.iterdir()) and log[-1] == "Dry run: nothing was changed."
+    assert not any(ln.startswith("wrote ") for ln in log)
 
 
 def test_the_flag_server_speaks_mcp_over_stdio():

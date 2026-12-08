@@ -167,6 +167,8 @@ def setup(email: str, key: str, endpoint: str = "https://api.smith.langchain.com
     if run_nightly:
         nightly(dry, log)
     os.environ.setdefault("KF_PERSON", email)
+    if dry:
+        return [ln.replace("wrote ", "would write ", 1) for ln in log] + ["Dry run: nothing was changed."]
     log.append("Done. Ask your agent: \"what does the knowledge factory know about me?\" "
                "or \"share my <skill> with team:<name>\".")
     return log
