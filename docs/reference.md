@@ -51,6 +51,14 @@ uv run kf import claude --days 14          # shows counts and samples, sends not
 uv run kf import claude --days 14 --send
 ```
 
+## Run it hosted
+
+Instead of a machine of your own, the curator can run nightly as a [Managed Deep Agent](https://docs.langchain.com/langsmith/managed-deep-agents) on LangChain's platform. It needs a LangSmith plan that includes Managed Deep Agents, and it has not been deployed by this project yet.
+
+```bash
+uv run python scripts/sync_factory.py && cd factory && uv run mda deploy
+```
+
 ## Models and cost
 
 `KF_MODEL` picks the curator's model. `claude-code` (or `claude-code:sonnet`) runs everything on a Claude subscription with no API key. Any LangChain model string works too, for example `anthropic:claude-sonnet-5-5` or `ollama:qwen3:8b`. `KF_READER_MODEL` and `KF_DREAM_MODEL` can pick cheaper models for those steps.
@@ -99,6 +107,8 @@ src/knowledge_factory/
   sync.py, people.py        share into agent files; share and approve between people
   mcp_server.py, setup.py   the agents' tools; kf setup
   subscription.py           run on a Claude subscription
+factory/                    the curator as a Managed Deep Agent, for running it hosted
+scripts/sync_factory.py     copies the curator into factory/ before a deploy
 docs/                       diagrams and the design standard
 tests/                      end-to-end scenarios
 ```

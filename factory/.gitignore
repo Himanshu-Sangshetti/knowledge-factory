@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.mda/
+__pycache__/
+.DS_Store
+
+# built by scripts/sync_factory.py before deploying
+knowledge_factory/
+instructions.md
+skills/

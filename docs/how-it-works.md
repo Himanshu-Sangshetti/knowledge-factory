@@ -79,4 +79,4 @@ Sources: [McClelland, McNaughton and O'Reilly, 1995](https://stanford.edu/~jlmcc
 | Store | [Context Hub](https://docs.langchain.com/langsmith/context-hub), one versioned repo per level |
 | Prove | LangSmith datasets and experiments |
 | Memory | [LangMem](https://github.com/langchain-ai/langmem) |
-| Nightly | `kf run` on a schedule (launchd or cron), set up by `kf setup --nightly` |
+| Nightly | `kf run` on your machine (`kf setup --nightly`), or hosted as a [Managed Deep Agent](https://docs.langchain.com/langsmith/managed-deep-agents) |
