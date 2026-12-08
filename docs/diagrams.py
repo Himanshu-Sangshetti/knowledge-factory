@@ -194,9 +194,41 @@ def access(theme):
     s.save(f"access-{theme}.svg")
 
 
+def brain(theme):
+    """Why it works: how a brain builds knowledge, and the part of the factory that does the same."""
+    s = Svg(1200, 640, theme)
+    c = s.c
+    s.text("WHY IT WORKS", 20, 44, 15, c["acc"], 700)
+    s.text("It learns the way a brain does", 20, 76, 25, c["ink"], 700)
+    s.text("In the brain", 20, 120, 17, c["mut"], 700)
+    s.text("In the factory", 640, 120, 17, c["mut"], 700)
+    rows = [("Two memory systems", "hippocampus keeps each episode fast; neocortex learns slowly",
+             "Two loops", "memory notes by day; knowledge built at night"),
+            ("Replay during sleep", "the day's episodes are replayed and consolidated",
+             "Nightly run", "dreaming folds notes in; replays prove each change"),
+            ("Dopamine signals surprise", "neurons fire when the outcome differs from the prediction",
+             "Moments", "the reader catches where the agent got it wrong"),
+            ("Schemas", "new facts that fit what you know are learned faster",
+             "Domain knowledge", "facts sit inside an area of work"),
+            ("Practice becomes habit", "repeated steps turn automatic",
+             "Workflows", "repeated work becomes steps every agent follows")]
+    for i, (b, bwhy, f, fwhy) in enumerate(rows):
+        y = 136 + i * 96
+        s.card(20, y, 560, 80)
+        s.text(b, 42, y + 33, 19, c["ink"], 700)
+        s.text(bwhy, 42, y + 58, 15, c["mut"])
+        acc = i == 2
+        s.card(640, y, 540, 80, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
+        s.text(f, 662, y + 33, 19, c["acc"] if acc else c["ink"], 700)
+        s.text(fwhy, 662, y + 58, 15, c["mut"])
+        s.arrow(f"M584,{y + 40} L636,{y + 40}", c["acc"])
+    s.save(f"brain-{theme}.svg")
+
+
 if __name__ == "__main__":
     for t in THEMES:
         overview(t)
         curator(t)
         access(t)
+        brain(t)
     print("wrote", ", ".join(p.name for p in sorted(OUT.glob("*.svg"))))

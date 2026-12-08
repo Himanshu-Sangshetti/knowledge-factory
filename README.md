@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.svg">
-  <img src="docs/overview-light.svg" alt="People in a company work with their own agents. Each night the knowledge factory catches where agents fell short, curates a fix, proves it, gets it approved and shares it. Each agent gets only the knowledge its person may see." width="100%">
-</picture>
+<img src=".github/assets/hero.png" alt="Knowledge factory: orange koi in a dithered pond. Your company's agents learn from every correction." width="100%">
 
 <h3 align="center">Your company's agents learn from every correction.</h3>
 
@@ -32,6 +29,13 @@ Set up the knowledge factory for me. Clone https://github.com/Himanshu-Sangshett
 ```
 
 Your agent does the rest. It asks you for two things: your work email and a LangSmith API key (the free plan works).
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.svg">
+  <img src="docs/overview-light.svg" alt="People in a company work with their own agents. Each night the knowledge factory catches where agents fell short, curates a fix, proves it, gets it approved and shares it. Each agent gets only the knowledge its person may see." width="100%">
+</picture>
 
 ## What it learns
 

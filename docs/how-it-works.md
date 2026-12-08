@@ -53,6 +53,15 @@ Rules in code, so a weak model writes less, never something unsafe:
 
 Levels: the company, each team, each person, each agent. An agent reads the company, its person's teams, its person and itself. People share by asking their agent; it goes live when that level's approver says yes.
 
+## Why it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brain-dark.svg">
+  <img src="brain-light.svg" alt="How a brain builds knowledge, and the part of the factory that does the same." width="100%">
+</picture>
+
+Sources: [McClelland, McNaughton and O'Reilly, 1995](https://stanford.edu/~jlmcc/papers/McCMcNaughtonOReilly95.pdf) on the two memory systems and replay; [Schultz, Dayan and Montague, 1997](https://pubmed.ncbi.nlm.nih.gov/9054347/) on dopamine and surprise.
+
 ## Built on LangChain
 
 | Step | Product |
