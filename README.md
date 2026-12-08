@@ -37,6 +37,20 @@ Your agent does the rest. It asks you for two things: your work email and a Lang
   <img src="docs/img/architecture-light.png" alt="The architecture. During the day, people work with their agents, which are traced to LangSmith. Every night the factory catches where agents fell short, curates a fix with a Deep Agent, proves it with LangSmith experiments, and keeps or waits. Knowledge lives in Context Hub and memory per tier. The owner approves, and each agent loads its tiers." width="100%">
 </picture>
 
+It runs in two loops.
+
+**During the day,** you work with your agents as usual. Every chat is traced to LangSmith, and your agent can flag knowledge that is off or recall what it knows about you.
+
+**Every night,** the factory learns from the day:
+
+1. **Catch:** a reader agent goes through each chat and notes where you had to correct the agent, got frustrated, or asked twice.
+2. **Curate:** a Deep Agent groups the same mistake across people, asks why, and writes the fix.
+3. **Prove:** the fix is replayed on those past mistakes, with and without it.
+4. **Keep or wait:** better waits for approval, worse is rolled back, unclear goes to you.
+5. **Approve and share:** the owner says yes, and it loads into everyone's agent who should have it.
+
+Memory has its own night shift: the day's notes are folded in, merged and pruned.
+
 ## What it learns
 
 <picture>
@@ -44,12 +58,15 @@ Your agent does the rest. It asks you for two things: your work email and a Lang
   <img src="docs/img/curator-light.png" alt="Inside the curator: it reads where agents fell short and where work lives, clusters, diagnoses, writes only what repeats, and turns each problem into a workflow, domain knowledge, standard work, memory, or drops it." width="100%">
 </picture>
 
-- **Workflow:** the steps of one kind of work, with your corrections built in.
-- **Domain knowledge:** an area of work, its terms, rules and facts.
-- **Standard work:** rules every task follows.
-- **Memory:** how each person likes things done.
+The curator asks one question of every mistake: what kind of problem is this?
 
-A change ships only after it is replayed on past mistakes and approved by its owner.
+- **Workflow:** a step was missing in one kind of work. The steps get written down, with your corrections built in.
+- **Domain:** the agent misread the field. The area's terms, rules and facts get written down.
+- **Standard work:** the same failure shows up across many tasks. It becomes a rule every task follows.
+- **Memory:** it is just how you like things done.
+- **Dropped:** a tool glitch or a one-off.
+
+Only what repeats gets written: two or more chats, or three or more moments.
 
 ## Who sees what
 
@@ -57,6 +74,10 @@ A change ships only after it is replayed on past mistakes and approved by its ow
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/access-dark.png">
   <img src="docs/img/access-light.png" alt="Four tiers: company, team, person, agent. Maya's Codex loads company, finance, Maya and itself, and nothing from sales or other people." width="100%">
 </picture>
+
+Knowledge sits in four tiers. Each agent loads only its own path, nothing else.
+
+A private chat can point at a problem, but shared knowledge has to rest on something the whole team can see. So Maya's corrections never leak into Omar's agent.
 
 ## Use it
 

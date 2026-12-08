@@ -62,6 +62,12 @@ Tiers: the company, each team, each person, each agent. An agent reads the compa
   <img src="img/brain-light.png" alt="In the brain and in the factory: two memory systems and two loops; replay during sleep and the nightly run; dopamine surprise and moments; schemas and domain knowledge; practice and workflows." width="100%">
 </picture>
 
+1. **Two memory systems:** the hippocampus stores each episode fast; the neocortex learns slowly from many. Here: memory by day, knowledge at night.
+2. **Replay during sleep:** the day's episodes are replayed and consolidated. Here: the nightly run, dreaming and replay tests.
+3. **Dopamine signals surprise:** neurons fire when an outcome differs from what was expected. Here: the moments an agent got it wrong are the only signal worth learning from.
+4. **Schemas:** new facts that fit what you already know are learned faster. Here: facts sit inside a domain.
+5. **Practice becomes habit:** repeated steps turn automatic. Here: repeated work becomes a workflow.
+
 Sources: [McClelland, McNaughton and O'Reilly, 1995](https://stanford.edu/~jlmcc/papers/McCMcNaughtonOReilly95.pdf) on the two memory systems and replay; [Schultz, Dayan and Montague, 1997](https://pubmed.ncbi.nlm.nih.gov/9054347/) on dopamine and surprise.
 
 ## Built on LangChain
