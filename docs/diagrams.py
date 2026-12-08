@@ -93,58 +93,92 @@ class Svg:
 
 
 def architecture(theme):
-    """The whole system: daytime work, the nightly run, the stores, approval and sync."""
-    s = Svg(1200, 860, theme)
+    """The whole system: daytime work, the nightly run, Context Hub with knowledge and memory per tier,
+    then approval and sharing back into each agent."""
+    s = Svg(1200, 1230, theme)
     c = s.c
-    s.text("DURING THE DAY", 20, 40, 15, c["mut"], 700)
-    s.card(20, 56, 380, 150)
-    s.text("Your agents", 44, 96, 21, c["ink"], 700)
+    # during the day
+    s.text("DURING THE DAY", 20, 30, 15, c["mut"], 700)
+    s.card(20, 44, 380, 170)
+    s.text("Your agents", 44, 84, 21, c["ink"], 700)
     for x, (a, name) in zip((44, 172, 262), [("claude", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")]):
-        s.logo(a, x, 130, 22)
-        s.text(name, x + 28, 147, 15, c["text"], 500)
-    s.text("flag · recall · share · approve", 44, 184, 15, c["mut"])
-    s.card(450, 56, 300, 150)
-    s.logo("langchain", 474, 78, 22, c["acc"])
-    s.text("LangSmith", 506, 96, 21, c["ink"], 700)
-    s.text("every chat, traced", 474, 150, 16, c["text"])
-    s.card(800, 56, 380, 150, dashed=True)
-    s.text("Where work lives", 824, 96, 21, c["ink"], 700)
+        s.logo(a, x, 112, 22)
+        s.text(name, x + 28, 129, 15, c["text"], 500)
+    s.text("tools: flag · recall · remember", 44, 168, 15, c["mut"])
+    s.text("share · approve", 44, 192, 15, c["mut"])
+    s.card(450, 44, 300, 170)
+    s.logo("langchain", 474, 66, 22, c["acc"])
+    s.text("LangSmith", 506, 84, 21, c["ink"], 700)
+    s.chip("Traces", 474, 116)
+    s.chip("Flags", 580, 116)
+    s.text("every chat, anonymised", 474, 190, 15, c["mut"])
+    s.card(800, 44, 380, 170, dashed=True)
+    s.text("Where work lives", 824, 84, 21, c["ink"], 700)
     for j, (logo, name) in enumerate([("notion", "Notion"), ("github", "GitHub"), ("googledrive", "Drive"),
                                       ("modelcontextprotocol", "MCP")]):
-        s.chip(name, 824 + (j % 2) * 150, 114 + (j // 2) * 44, logo)
-    s.arrow("M400,131 L446,131", c["acc"])
-    s.text("EVERY NIGHT", 20, 258, 15, c["acc"], 700)
-    s.card(20, 272, 1160, 300, stroke=c["acc"], width=2.5)
-    nodes = [(44, "Catch", "reader agent"), (324, "Curate", "Deep Agent"), (604, "Prove", "LangSmith experiments"),
-             (884, "Keep or wait", "approve · roll back · ask")]
-    for k, (x, name, sub) in enumerate(nodes):
+        s.chip(name, 824 + (j % 2) * 150, 104 + (j // 2) * 46, logo)
+    s.arrow("M400,129 L446,129", c["acc"])
+    # every night
+    s.text("EVERY NIGHT · kf run", 20, 262, 15, c["acc"], 700)
+    s.card(20, 276, 1160, 312, stroke=c["acc"], width=2.5)
+    nodes = [(44, "Catch", "Reader agent", "→ moments"), (324, "Curate", "Deep Agent", "3 skills · rules in code"),
+             (604, "Prove", "LangSmith", "datasets · experiments"), (884, "Keep or wait", "staging · roll back", "or ask you")]
+    for k, (x, name, sub, sub2) in enumerate(nodes):
         acc = k == 1
-        s.card(x, 296, 252, 130, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
-        s.num(k + 1, x + 30, 330, acc=acc)
-        s.text(name, x + 54, 337, 21, c["acc"] if acc else c["ink"], 700)
-        s.text(sub, x + 24, 390, 16, c["mut"])
+        s.card(x, 300, 252, 150, fill=c["acc_soft"] if acc else c["card"], stroke=c["acc"] if acc else c["line"])
+        s.num(k + 1, x + 30, 334, acc=acc)
+        s.text(name, x + 54, 341, 21, c["acc"] if acc else c["ink"], 700)
+        s.text(sub, x + 24, 392, 16, c["text"], 600)
+        s.text(sub2, x + 24, 420, 15, c["mut"])
         if k < 3:
-            s.arrow(f"M{x + 252},361 L{x + 276},361", c["acc"])
-    s.card(324, 450, 532, 96, fill=c["bg"])
-    s.text("Dreaming", 348, 492, 21, c["ink"], 700)
-    s.text("LangMem folds memory notes in", 348, 524, 16, c["mut"])
-    s.arrow("M600,206 L170,292", c["mut"])
-    s.arrow("M990,206 L470,292", c["mut"], dashed=True)
-    s.arrow("M590,426 L590,446", c["mut"])
-    s.text("WHERE IT LIVES", 20, 624, 15, c["mut"], 700)
-    s.card(20, 638, 560, 100)
-    s.text("Knowledge · Context Hub", 44, 680, 21, c["ink"], 700)
-    s.text("workflows · domains · standard work", 44, 714, 16, c["mut"])
-    s.card(620, 638, 560, 100)
-    s.text("Memory", 644, 680, 21, c["ink"], 700)
-    s.text("preferences · facts · past sessions", 644, 714, 16, c["mut"])
-    s.arrow("M450,572 L330,634", c["mut"])
-    s.arrow("M600,546 L860,634", c["mut"])
-    s.card(20, 770, 1160, 70, fill=c["acc_soft"], stroke=c["acc"])
-    s.num(5, 50, 805, acc=True)
-    s.text("Approve and share", 76, 812, 21, c["acc"], 700)
-    s.text("into each agent's CLAUDE.md, AGENTS.md and skills", 1156, 811, 16, c["text"], 400, "end")
-    s.arrow("M300,738 L300,766", c["mut"])
+            s.arrow(f"M{x + 252},375 L{x + 276},375", c["acc"])
+    s.card(324, 470, 532, 94, fill=c["bg"])
+    s.text("Dreaming", 348, 510, 21, c["ink"], 700)
+    s.text("LangMem: merge · update · delete", 348, 542, 15, c["mut"])
+    s.arrow("M600,214 L170,296", c["mut"])
+    s.arrow("M990,214 L470,296", c["mut"], dashed=True)
+    s.arrow("M590,450 L590,466", c["mut"])
+    # context hub
+    s.text("CONTEXT HUB · one versioned repo per tier", 20, 640, 15, c["mut"], 700)
+    s.card(20, 654, 1160, 420)
+    s.text("Tiers", 44, 694, 19, c["ink"], 700)
+    for k, name in enumerate(["Company", "Team", "Person", "Agent"]):
+        s.card(44, 712 + k * 82, 190, 66, fill=c["bg"])
+        s.text(name, 66, 752 + k * 82, 17, c["ink"], 600)
+    s.text("each tier has both →", 44, 1052, 14, c["mut"])
+    s.card(264, 678, 450, 372, fill=c["acc_soft"], stroke=c["acc"])
+    s.text("Knowledge", 288, 716, 22, c["acc"], 700)
+    s.text("built at night, proven first", 288, 742, 15, c["mut"])
+    for k, (name, where) in enumerate([("Workflows", "skills/"), ("Domains", "domain/"), ("Standard work", "skills/standard-work"),
+                                       ("Goals", "goals.md")]):
+        y = 760 + k * 58
+        s.card(288, y, 402, 48)
+        s.text(name, 306, y + 30, 16, c["ink"], 600)
+        s.text(where, 672, y + 30, 13, c["mut"], 400, "end")
+    s.chip("staging", 288, 998)
+    s.text("→", 388, 1022, 18, c["mut"], 600)
+    s.chip("production", 414, 998)
+    s.card(738, 678, 418, 372)
+    s.text("Memory", 762, 716, 22, c["ink"], 700)
+    s.text("recalled during a chat", 762, 742, 15, c["mut"])
+    for k, (name, what) in enumerate([("Profile", "preferences"), ("Facts", "durable"), ("Past sessions", "what worked"),
+                                       ("Notes", "folded in nightly")]):
+        y = 760 + k * 58
+        s.card(762, y, 370, 48)
+        s.text(name, 780, y + 30, 16, c["ink"], 600)
+        s.text(what, 1114, y + 30, 13, c["mut"], 400, "end")
+    s.chip("recall", 762, 998)
+    s.chip("remember", 858, 998)
+    s.text("agents, during a chat", 990, 1022, 14, c["mut"])
+    s.arrow("M470,588 L480,674", c["acc"])
+    s.arrow("M760,564 L900,674", c["mut"])
+    # approve and share
+    s.card(20, 1110, 1160, 96, fill=c["acc_soft"], stroke=c["acc"])
+    s.num(5, 50, 1158, acc=True)
+    s.text("Approve and share", 76, 1165, 21, c["acc"], 700)
+    s.text("the owner says yes · each agent loads its tiers into CLAUDE.md, AGENTS.md and skills", 1156, 1164, 15,
+           c["text"], 400, "end")
+    s.arrow("M490,1074 L490,1106", c["acc"])
     s.save(f"architecture-{theme}.svg")
 
 
