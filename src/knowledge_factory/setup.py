@@ -125,10 +125,37 @@ def opencode(email: str, key: str, endpoint: str, dry: bool, log: list[str]) -> 
 
 
 AGENTS = {"claude": claude, "codex": codex, "opencode": opencode}
+LABEL = "com.knowledge-factory.nightly"
+
+
+def nightly(dry: bool, log: list[str], hour: int = 3, minute: int = 17) -> None:
+    """Run `kf run` every night: launchd on macOS, cron elsewhere. Output goes to ~/.knowledge-factory/nightly.log."""
+    kf = str(Path(sys.executable).with_name("kf"))
+    out = HOME / "nightly.log"
+    if sys.platform == "darwin":
+        plist = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+        body = (f'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key><string>{LABEL}</string>'
+                f'<key>ProgramArguments</key><array><string>{kf}</string><string>run</string></array>'
+                f'<key>StartCalendarInterval</key><dict><key>Hour</key><integer>{hour}</integer><key>Minute</key>'
+                f'<integer>{minute}</integer></dict><key>StandardOutPath</key><string>{out}</string>'
+                f'<key>StandardErrorPath</key><string>{out}</string></dict></plist>\n')
+        log.append(f"wrote {plist} (kf run nightly at {hour:02d}:{minute:02d})")
+        if not dry:
+            plist.parent.mkdir(parents=True, exist_ok=True)
+            plist.write_text(body)
+            _run(["launchctl", "unload", str(plist)], dry, [])
+            _run(["launchctl", "load", str(plist)], dry, log)
+    else:
+        line = f"{minute} {hour} * * * {kf} run >> {out} 2>&1"
+        log.append(f"cron: {line}")
+        if not dry:
+            cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
+            keep = "".join(ln + "\n" for ln in cur.splitlines() if f"{kf} run" not in ln)
+            subprocess.run(["crontab", "-"], input=keep + line + "\n", text=True)
 
 
 def setup(email: str, key: str, endpoint: str = "https://api.smith.langchain.com", company: str = "",
-          only: list[str] | None = None, dry: bool = False) -> list[str]:
+          only: list[str] | None = None, dry: bool = False, run_nightly: bool = False) -> list[str]:
     log: list[str] = []
     write_config(email, key, endpoint, company, dry, log)
     found = [a for a in (only or AGENTS) if shutil.which(a)]
@@ -137,6 +164,8 @@ def setup(email: str, key: str, endpoint: str = "https://api.smith.langchain.com
         AGENTS[name](email, key, endpoint, dry, log)
     if not found:
         log.append("No Claude Code, Codex or OpenCode found on this machine.")
+    if run_nightly:
+        nightly(dry, log)
     os.environ.setdefault("KF_PERSON", email)
     log.append("Done. Ask your agent: \"what does the knowledge factory know about me?\" "
                "or \"share my <skill> with team:<name>\".")

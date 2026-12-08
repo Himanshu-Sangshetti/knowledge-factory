@@ -75,7 +75,7 @@ def cmd_setup(a) -> int:
 
     email = a.email or input("Your work email (kept as an anonymous label): ").strip()
     key = os.environ.get("LANGSMITH_API_KEY") or getpass.getpass("LangSmith API key: ").strip()
-    for line in setup(email, key, a.endpoint, a.company, a.only, a.dry_run):
+    for line in setup(email, key, a.endpoint, a.company, a.only, a.dry_run, a.nightly):
         print(line)
     return 0
 
@@ -284,6 +284,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--endpoint", default=os.environ.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com"))
     s.add_argument("--only", nargs="*", choices=["claude", "codex", "opencode"], default=None)
     s.add_argument("--dry-run", action="store_true", help="show what would change")
+    s.add_argument("--nightly", action="store_true", help="also run the factory every night on this machine")
     s.set_defaults(fn=cmd_setup)
     s = sub.add_parser("curator-server", help="the curator's tools over MCP, for KF_MODEL=claude-code")
     s.add_argument("--state", required=True)
