@@ -8,11 +8,11 @@ A company runs on knowledge of how its work gets done. Its people already teach 
 - **Memory:** what is true about people and past work. Preferences, facts, past sessions. Recalled during a chat.
 - **Knowledge:** how the work gets done. Workflows, domain knowledge, standard work. Built at night, proven before it ships.
 
-## The loop
+## The architecture
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="overview-dark.svg">
-  <img src="overview-light.svg" alt="The loop: catch, curate, prove, approve, share." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="img/architecture-dark.png">
+  <img src="img/architecture-light.png" alt="The architecture. During the day, people work with their agents, which are traced to LangSmith. Every night the factory catches where agents fell short, curates a fix with a Deep Agent, proves it with LangSmith experiments, and keeps or waits. Knowledge lives in Context Hub and memory per tier. The owner approves, and each agent loads its tiers." width="100%">
 </picture>
 
 Each step follows an idea from the Toyota Production System.
@@ -28,8 +28,8 @@ Memory has its own loop. Agents drop notes during the day. Each night, LangMem's
 ## The curator
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="curator-dark.svg">
-  <img src="curator-light.svg" alt="Inside the curator: cluster, diagnose, write, account." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="img/curator-dark.png">
+  <img src="img/curator-light.png" alt="Inside the curator: it reads where agents fell short and where work lives, clusters, diagnoses, writes only what repeats, and turns each problem into a workflow, domain knowledge, standard work, memory, or drops it." width="100%">
 </picture>
 
 - **Workflow:** one kind of work, as steps with expected results.
@@ -47,17 +47,19 @@ Rules in code, so a weak model writes less, never something unsafe:
 ## Who sees what
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="access-dark.svg">
-  <img src="access-light.svg" alt="Company, teams, people and their agents." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="img/access-dark.png">
+  <img src="img/access-light.png" alt="Four tiers: company, team, person, agent. Maya's Codex loads company, finance, Maya and itself, and nothing from sales or other people." width="100%">
 </picture>
 
-Levels: the company, each team, each person, each agent. An agent reads the company, its person's teams, its person and itself. People share by asking their agent; it goes live when that level's approver says yes.
+Tiers: the company, each team, each person, each agent. An agent reads the company, its person's teams, its person and itself. People share by asking their agent; it goes live when that level's approver says yes.
 
 ## Why it works
 
+<img src="img/why-brain.png" alt="Why it works: it learns the way a brain does. A dithered drawing of a human brain." width="100%">
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brain-dark.svg">
-  <img src="brain-light.svg" alt="How a brain builds knowledge, and the part of the factory that does the same." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="img/brain-dark.png">
+  <img src="img/brain-light.png" alt="In the brain and in the factory: two memory systems and two loops; replay during sleep and the nightly run; dopamine surprise and moments; schemas and domain knowledge; practice and workflows." width="100%">
 </picture>
 
 Sources: [McClelland, McNaughton and O'Reilly, 1995](https://stanford.edu/~jlmcc/papers/McCMcNaughtonOReilly95.pdf) on the two memory systems and replay; [Schultz, Dayan and Montague, 1997](https://pubmed.ncbi.nlm.nih.gov/9054347/) on dopamine and surprise.

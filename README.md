@@ -1,4 +1,4 @@
-<img src=".github/assets/hero.png" alt="Knowledge factory: orange koi in a dithered pond. Your company's agents learn from every correction." width="100%">
+<img src=".github/assets/hero.png" alt="Knowledge Factory: peach koi in a dithered charcoal pond. Your company's agents learn from every correction." width="100%">
 
 <h3 align="center">Your company's agents learn from every correction.</h3>
 
@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/built_on-LangChain-e4572e?labelColor=2b2621" alt="Built on LangChain">
-  <img src="https://img.shields.io/badge/works_with-Claude_Code_·_Codex_·_OpenCode-8c8277?labelColor=2b2621" alt="Works with Claude Code, Codex and OpenCode">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8c8277?labelColor=2b2621" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/built_on-LangChain-e08a68?labelColor=3b3835" alt="Built on LangChain">
+  <img src="https://img.shields.io/badge/works_with-Claude_Code_·_Codex_·_OpenCode-8e8983?labelColor=3b3835" alt="Works with Claude Code, Codex and OpenCode">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8e8983?labelColor=3b3835" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -30,18 +30,18 @@ Set up the knowledge factory for me. Clone https://github.com/Himanshu-Sangshett
 
 Your agent does the rest. It asks you for two things: your work email and a LangSmith API key (the free plan works).
 
-## How it works
+## Architecture
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/overview-dark.svg">
-  <img src="docs/overview-light.svg" alt="People in a company work with their own agents. Each night the knowledge factory catches where agents fell short, curates a fix, proves it, gets it approved and shares it. Each agent gets only the knowledge its person may see." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.png">
+  <img src="docs/img/architecture-light.png" alt="The architecture. During the day, people work with their agents, which are traced to LangSmith. Every night the factory catches where agents fell short, curates a fix with a Deep Agent, proves it with LangSmith experiments, and keeps or waits. Knowledge lives in Context Hub and memory per tier. The owner approves, and each agent loads its tiers." width="100%">
 </picture>
 
 ## What it learns
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/curator-dark.svg">
-  <img src="docs/curator-light.svg" alt="The curator reads the moments agents fell short and where the work lives, clusters and diagnoses them, and writes a workflow, domain knowledge, standard work or memory, or drops it." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/curator-dark.png">
+  <img src="docs/img/curator-light.png" alt="Inside the curator: it reads where agents fell short and where work lives, clusters, diagnoses, writes only what repeats, and turns each problem into a workflow, domain knowledge, standard work, memory, or drops it." width="100%">
 </picture>
 
 - **Workflow:** the steps of one kind of work, with your corrections built in.
@@ -54,8 +54,8 @@ A change ships only after it is replayed on past mistakes and approved by its ow
 ## Who sees what
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/access-dark.svg">
-  <img src="docs/access-light.svg" alt="Company, teams and people. Each person's agents load the company's knowledge, their team's and their own. A private chat never shapes shared knowledge on its own." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/access-dark.png">
+  <img src="docs/img/access-light.png" alt="Four tiers: company, team, person, agent. Maya's Codex loads company, finance, Maya and itself, and nothing from sales or other people." width="100%">
 </picture>
 
 ## Use it

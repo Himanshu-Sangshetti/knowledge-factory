@@ -1,18 +1,18 @@
 # Design standard
 
-Every diagram is drawn by `docs/diagrams.py`, in a light and a dark version, from the same parts.
+Every diagram comes from `docs/diagrams.py`, light and dark, rendered to PNG in `docs/img/` so the fonts are part of the image.
 
 | Role | Light | Dark |
 |---|---|---|
-| Background | `#f6f1e9` | `#16140f` |
-| Card | `#fffcf7` | `#221f1a` |
-| Line | `#e9e1d5` | `#3a342c` |
-| Text | `#2b2621` | `#efe8dc` |
-| Muted | `#8c8277` | `#a39a8d` |
-| Accent | `#e4572e` | `#f0693f` |
+| Background | `#f2f0ed` | `#242220` |
+| Card | `#fbfaf8` | `#2f2d2b` |
+| Line | `#e3dfda` | `#45423e` |
+| Text | `#3b3835` | `#ece7e1` |
+| Muted | `#8e8983` | `#a39d96` |
+| Accent (peach) | `#e08a68` | `#eda287` |
 
-- Type: Inter, falling back to the system sans. Small caps-style labels in the accent name each diagram.
-- One accent per diagram: the step or the person the diagram is about.
-- Numbered circles mark steps in order. Dashed outlines are things that are dropped or read, not owned.
+- Type: Instrument Serif for titles, Fustat for text, IBM Plex Mono for labels in capitals.
+- One accent per diagram: the step or the tier it is about.
+- Numbered circles mark steps in order. Dashed outlines are things read or dropped, not owned.
 - Logos are monochrome, from [Simple Icons](https://simpleicons.org) (CC0), in `docs/icons/`.
-- One idea per diagram. Text stays inside its card.
+- Pictures (the koi hero, the brain) use a four-colour ordered dither: charcoal, warm grey, peach, cream.
