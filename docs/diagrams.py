@@ -92,10 +92,10 @@ class Svg:
                                 f'width="{self.w}" height="{self.h}">' + "".join(self.parts) + "</svg>\n")
 
 
-LC = dict(bg="#f2f8fd", wrap="#e3f0fb", wrap_line="#a9d3f3", inner="#f6fbff", ink="#16243a", sub="#3a5576",
-          arrow="#3f5878", blue=("#dcedfc", "#6fb2ec"), purple=("#efe6f8", "#b996e0"), green=("#e2f5e8", "#86cc9b"),
-          peach=("#fdeeea", "#f2a793"), solid="#0b6fdd", white=("#ffffff", "#a9d3f3"))
-SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+LC = dict(bg="#f2f0ed", wrap="#ebe8e3", wrap_line="#e3dfda", inner="#f7f5f2", ink="#2a2826", sub="#7d7873",
+          arrow="#6b6560", blue=("#ece6f3", "#b3a1d1"), purple=("#f1ebe1", "#cdb796"), green=("#e6eee2", "#9bb68f"),
+          peach=("#fae3d8", "#e08a68"), solid="#e08a68", white=("#fbfaf8", "#e3dfda"))
+SANS = "Fustat, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 
 class Plain:
@@ -342,55 +342,120 @@ def architecture(theme):
 
 
 def curator(theme):
-    """Inside the curator: what it reads, its four steps, and what each lesson becomes."""
+    """Inside the curator: what it reads, its five steps, how a diagnosis picks the kind of fix,
+    and the checks in code that every write must pass."""
     if theme != "light":
         return
-    s = Plain(1500, 470)
-    s.box(30, 30, 330, 410, "white")
+    s = Plain(1600, 900)
+    # what it reads
+    s.box(30, 30, 330, 600, "inner", r=20)
     s.text("Reads", 52, 70, 20, LC["ink"], 600, "start")
-    s.box(50, 90, 290, 60, "peach", r=12, width=1.5)
-    product(s, 66, 128, "LangSmith", "Tracing", 17)
+    s.box(50, 90, 290, 170, "peach", r=14, width=1.5)
+    product(s, 66, 124, "LangSmith", "Tracing", 17)
+    s.text("moments a reader agent found:", 66, 156, 14, LC["sub"], 400, "start")
+    for k, t in enumerate(["corrections", "repeats", "preferences", "flags", "thumbs-down"]):
+        s.box(64 + (k % 3) * 92, 170 + (k // 3) * 40, 88, 30, "white", r=15, width=1)
+        s.text(t, 108 + (k % 3) * 92, 190 + (k // 3) * 40, 12.5, LC["ink"])
+    s.box(50, 280, 290, 120, "white", r=14, width=1.5)
+    s.text("Where work lives", 66, 310, 16, LC["ink"], 600, "start")
     for k, (logo, name) in enumerate([("notion", "Notion"), ("github", "GitHub"), ("googledrive", "Drive"),
                                       ("modelcontextprotocol", "MCP")]):
-        plain_logo(s, logo, 56 + (k % 2) * 140, 184 + (k // 2) * 40, 20)
-        s.text(name, 86 + (k % 2) * 140, 200 + (k // 2) * 40, 16, LC["ink"], 400, "start")
-    s.box(400, 30, 560, 410, "blue")
+        plain_logo(s, logo, 66 + (k % 2) * 130, 326 + (k // 2) * 32, 18)
+        s.text(name, 92 + (k % 2) * 130, 341 + (k // 2) * 32, 15, LC["ink"], 400, "start")
+    s.box(50, 420, 290, 90, "green", r=14, width=1.5)
+    s.text("Knowledge it has", 66, 450, 16, LC["ink"], 600, "start")
+    s.text("and how often agents open it", 66, 476, 14, LC["sub"], 400, "start")
+    s.box(50, 524, 290, 90, "blue", r=14, width=1.5)
+    s.text("Memory per tier", 66, 554, 16, LC["ink"], 600, "start")
+    s.text("profile, facts, past sessions", 66, 580, 14, LC["sub"], 400, "start")
+    s.arrow("M360,330 L396,330")
+    # the deep agent
+    s.box(400, 30, 560, 600, "blue", r=20)
     solid(s, 420, 50, 520, 50)
     product(s, 440, 83, "Deep", "Agents", 18, "#ffffff")
-    for k, (t, w) in enumerate([("Cluster", "same problem across chats"), ("Diagnose", "ask why"),
-                                ("Write", "only what repeats"), ("Account", "report every cluster")]):
-        y = 120 + k * 76
-        s.box(420, y, 520, 60, "white", r=12, width=1.5)
-        n(s, k + 1, 448, y + 30)
-        s.text(t, 474, y + 37, 18, LC["ink"], 600, "start")
-        s.text(w, 920, y + 37, 15, LC["sub"], 400, "end")
-    for k, (kind, t, w) in enumerate([("green", "Workflow", "a kind of work"), ("green", "Domain", "a field"),
-                                      ("green", "Standard work", "every task"), ("blue", "Memory", "a preference"),
-                                      ("white", "Dropped", "a one-off")]):
-        y = 30 + k * 84
-        s.box(1000, y, 470, 72, kind, dashed=kind == "white")
-        s.text(t, 1022, y + 44, 18, LC["ink"], 600, "start")
-        s.text(w, 1450, y + 44, 15, LC["sub"], 400, "end")
-    s.arrow("M360,235 L396,235")
-    s.arrow("M960,235 L996,235")
+    for k, (t, w) in enumerate([("Gather", "every moment, every chat"), ("Cluster", "same failure across chats"),
+                                ("Diagnose", "ask why until clear"), ("Write", "only what earned it"),
+                                ("Account", "report every cluster")]):
+        y = 118 + k * 86
+        s.box(420, y, 520, 66, "white", r=12, width=1.5)
+        n(s, k + 1, 450, y + 33)
+        s.text(t, 476, y + 40, 18, LC["ink"], 600, "start")
+        s.text(w, 920, y + 40, 15, LC["sub"], 400, "end")
+        if k < 4:
+            s.arrow(f"M680,{y + 66} L680,{y + 82}")
+    s.text("earned: 2+ chats or 3+ moments", 680, 612, 14, LC["sub"])
+    # diagnosis picks the fix
+    s.text("Diagnosis picks the fix", 1000, 70, 20, LC["ink"], 600, "start")
+    fixes = [("green", "a step missing in one kind of work", "Workflow", "skills/<work>/SKILL.md"),
+             ("green", "the field was not understood", "Domain", "domain/<area>.md"),
+             ("green", "the same slip across kinds of work", "Standard work", "skills/standard-work/"),
+             ("blue", "how a person likes things done", "Memory note", "remember"),
+             ("white", "a one-off or a tool glitch", "Dropped", "")]
+    for k, (kind, when, what, where) in enumerate(fixes):
+        y = 96 + k * 104
+        s.text(when, 1000, y + 16, 14, LC["sub"], 400, "start")
+        s.box(1000, y + 26, 570, 64, kind, r=12, width=1.5, dashed=kind == "white")
+        s.text(what, 1020, y + 66, 18, LC["ink"], 600, "start")
+        if where:
+            mono(s, where, 1550, y + 66, 13, anchor="end")
+    s.arrow("M940,325 L976,325 L976,155 L996,155")
+    s.arrow("M976,325 L976,571 L996,571")
+    for y in (259, 363, 467):
+        s.arrow(f"M976,{y} L996,{y}")
+    # checks in code
+    s.box(30, 670, 1540, 200, "inner", r=20)
+    s.text("Checked in code before any write", 52, 710, 20, LC["ink"], 600, "start")
+    for k, (t, w) in enumerate([("Evidence", "cites the chats it came from"),
+                                ("Visibility", "every reader could already see it"),
+                                ("Limits", "8 workflows, 6 domains, 10 rules"),
+                                ("Budget", "stops at the token budget")]):
+        x = 52 + k * 380
+        s.box(x, 732, 360, 110, "white", r=14, width=1.5)
+        s.text(t, x + 20, 772, 18, LC["ink"], 600, "start")
+        s.text(w, x + 20, 806, 15, LC["sub"], 400, "start")
+    s.arrow("M680,630 L680,666")
     save_both(s, "curator")
 
 
 def access(theme):
-    """Who sees what: four nested tiers, and what one agent loads."""
+    """Who sees what: one company with nested teams, people and agents, the tiers one agent loads,
+    and the two rules that decide where a lesson is saved and who it is offered to."""
     if theme != "light":
         return
-    s = Plain(1500, 470)
-    rings(s, 30, 30, 900, 410, [("Company", "everyone"), ("Team", "its members"), ("Person", "only them"),
-                                ("Agent", "only that agent")], 40, 80)
-    s.box(970, 30, 500, 410, "white")
-    s.text("Maya's Codex loads", 994, 72, 20, LC["ink"], 600, "start")
+    s = Plain(1600, 660)
+    s.box(30, 30, 1020, 460, "white", r=22, width=1.5)
+    s.text("Company", 52, 66, 20, LC["ink"], 600, "start")
+    s.text("everyone", 1030, 66, 15, LC["sub"], 400, "end")
+    on = ("peach", 2.5)
+
+    def ring(x, y, w, h, name, who, kind="inner", hot=False):
+        s.box(x, y, w, h, "peach" if hot else kind, r=16, width=2.5 if hot else 1.5)
+        s.text(name, x + 18, y + 32, 17, LC["ink"], 600, "start")
+        s.text(who, x + w - 16, y + 32, 14, LC["sub"], 400, "end")
+
+    ring(52, 90, 560, 380, "Finance team", "its members", hot=True)
+    ring(74, 140, 300, 310, "Maya", "only her", "white", hot=True)
+    ring(94, 190, 260, 110, "Maya's Codex", "this agent", "inner", hot=True)
+    ring(94, 316, 260, 110, "Maya's Claude Code", "", "inner")
+    ring(394, 140, 196, 310, "Omar", "only him", "white")
+    ring(636, 90, 392, 380, "Sales team", "its members")
+    ring(658, 140, 348, 310, "Li", "only her", "white")
+    ring(678, 190, 308, 110, "Li's agents", "", "inner")
+    s.box(1090, 30, 480, 460, "white", r=22, width=1.5)
+    s.text("Maya's Codex loads", 1114, 72, 20, LC["ink"], 600, "start")
     for k, (t, ok) in enumerate([("Company", 1), ("Finance team", 1), ("Maya", 1), ("Maya's Codex", 1),
-                                 ("Sales team", 0), ("Omar", 0), ("Li's agents", 0)]):
-        y = 104 + k * 46
-        chip_kind = "green" if ok else "white"
-        s.box(994, y, 452, 38, chip_kind, r=10, width=1.5)
-        s.text(("✓  " if ok else "✕  ") + t, 1012, y + 25, 16, LC["ink"] if ok else LC["sub"], 500, "start")
+                                 ("Maya's Claude Code", 0), ("Omar", 0), ("Sales team", 0), ("Li", 0)]):
+        y = 96 + k * 47
+        s.box(1114, y, 432, 38, "green" if ok else "white", r=12, width=1.5)
+        s.text(("✓   " if ok else "✕   ") + t, 1134, y + 25, 16, LC["ink"] if ok else LC["sub"], 500, "start")
+    s.box(30, 510, 760, 130, "inner", r=20)
+    s.text("Where a lesson is saved", 52, 548, 19, LC["ink"], 600, "start")
+    s.text("the narrowest tier where it is true, and only", 52, 582, 15, LC["sub"], 400, "start")
+    s.text("if every reader there could already see its evidence", 52, 606, 15, LC["sub"], 400, "start")
+    s.box(810, 510, 760, 130, "inner", r=20)
+    s.text("Who it is offered to", 832, 548, 19, LC["ink"], 600, "start")
+    s.text("a kept team workflow is offered to other teams", 832, 582, 15, LC["sub"], 400, "start")
+    s.text("whose workflows share a step; their owner says yes", 832, 606, 15, LC["sub"], 400, "start")
     save_both(s, "access")
 
 
