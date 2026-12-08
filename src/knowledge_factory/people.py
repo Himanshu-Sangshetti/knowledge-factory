@@ -137,7 +137,10 @@ def approve(org: Org, store: Store, who: str, scope: str) -> str:
         kb.push({REVIEW: None}, parent=latest.commit)
         latest = kb.pull()
     kb.promote(latest.commit)
-    return f"Approved: {scope} is live at {latest.commit[:8]}."
+    from .loop import offer
+
+    offered = offer(store, org, scope, latest)  # teams doing the same work get it as a proposal
+    return f"Approved: {scope} is live at {latest.commit[:8]}." + (f" Offered to {', '.join(offered)}." if offered else "")
 
 
 def pull_here(org: Org, store: Store, who: str, agent: str, folder: Path) -> str:
