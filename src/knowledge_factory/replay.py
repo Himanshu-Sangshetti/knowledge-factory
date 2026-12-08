@@ -143,26 +143,6 @@ def agent_target(model: str = "", count: Callable[[int], None] = lambda n: None)
     return answer
 
 
-def repo_target(model, repo: str) -> Callable[..., str]:
-    """Answers inside a fresh, read-only copy of `repo` (git worktree at HEAD)."""
-    from deepagents import create_deep_agent
-    from deepagents.backends.filesystem import FilesystemBackend
-    from deepagents.middleware.filesystem import FilesystemPermission
-
-    def answer(knowledge: str, request: str, folder: str = "") -> str:
-        tmp = tempfile.mkdtemp(prefix="kf-replay-")
-        try:
-            subprocess.run(["git", "-C", repo, "worktree", "add", "--detach", tmp, "HEAD"],
-                           check=True, capture_output=True)
-            agent = create_deep_agent(model=model, system_prompt=knowledge, backend=FilesystemBackend(tmp),
-                                      permissions=[FilesystemPermission(["write"], ["/**"], "deny")])
-            out = agent.invoke({"messages": [{"role": "user", "content": request}]},
-                               config={"recursion_limit": 40, "metadata": {"kind": "eval"}})
-            return str(out["messages"][-1].content)
-        finally:
-            subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", tmp], capture_output=True)
-            shutil.rmtree(tmp, ignore_errors=True)
-    return answer
 
 
 def llm_judge(model) -> Callable[[Case, str], float]:

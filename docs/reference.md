@@ -99,8 +99,6 @@ src/knowledge_factory/
   sync.py, people.py        share into agent files; share and approve between people
   mcp_server.py, setup.py   the agents' tools; kf setup
   subscription.py           run on a Claude subscription
-factory/                    the curator as a Managed Deep Agent
-bench/                      a pretend company for benchmarking the factory
 docs/                       diagrams and the design standard
 tests/                      end-to-end scenarios
 ```

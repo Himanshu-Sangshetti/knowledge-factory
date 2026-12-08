@@ -111,7 +111,7 @@ def dream_all(org: Org, store: Store, usage=None, model=None) -> list[dict]:
     return out
 
 
-def run(model, org: Org, store: Store, client=None, judge_model=None, extra_tools=(), answer=None,
+def run(model, org: Org, store: Store, client=None, judge_model=None, answer=None,
         judge=None, reader=None, dream_model=None) -> Report:
     from langchain_core.callbacks import UsageMetadataCallbackHandler
 
@@ -138,7 +138,7 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, extra_tool
     if reader is None:
         name = os.environ.get("KF_READER_MODEL")
         reader = make_reader((make_model(name) if name else model).with_config(callbacks=[steps["reader"]]), HOME / "moments")
-    reply, state = asyncio.run(review(model, org=org, store=store, client=client, extra_tools=extra_tools,
+    reply, state = asyncio.run(review(model, org=org, store=store, client=client,
                                       callbacks=[usage], stop=lambda: spent() > budget, reader=reader))
     other["curator"] = state.get("tokens", 0)
     other["reader"] = state.get("reader_tokens", 0)

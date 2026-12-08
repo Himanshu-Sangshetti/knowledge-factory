@@ -5,19 +5,13 @@ people work with the factory by asking their agent. `kf --help` lists the comman
 from __future__ import annotations
 
 import argparse
-import importlib
-import json
 import os
 import sys
 from pathlib import Path
 
 from .config import label_scope, load_org, settings
-from .hub import FILE, PRODUCTION, STAGING, Snapshot, Store
+from .hub import PRODUCTION, STAGING, Snapshot, Store
 from .traces import pseudonym
-
-def _load(spec: str):
-    mod, _, attr = spec.partition(":")
-    return getattr(importlib.import_module(mod), attr)
 
 
 def _store(org=None) -> Store:
@@ -56,16 +50,6 @@ def _trace_factory() -> None:
     os.environ["LANGSMITH_PROJECT"] = os.environ.get("KF_FACTORY_PROJECT", "knowledge-factory")
 
 
-def cmd_review(a) -> int:
-    import asyncio
-
-    _trace_factory()
-    from .curator import review
-
-    extra = _load(a.tools)() if a.tools else []
-    reply, _ = asyncio.run(review(_model(a.model), extra_tools=extra))
-    print(reply)
-    return 0
 
 
 def cmd_setup(a) -> int:
@@ -92,13 +76,7 @@ def cmd_run(a) -> int:
 
     _trace_factory()
     org = load_org()
-    extra = _load(a.tools)() if a.tools else []
-    answer = None
-    if os.environ.get("KF_REPLAY_REPO"):
-        from .replay import repo_target
-        answer = repo_target(_model(a.model), os.environ["KF_REPLAY_REPO"])
-    rep = run(_model(a.model), org, _store(org), judge_model=_model(a.judge) if a.judge else None,
-              extra_tools=extra, answer=answer)
+    rep = run(_model(a.model), org, _store(org), judge_model=_model(a.judge) if a.judge else None)
     print(rep.text())
     return 0
 
@@ -148,41 +126,6 @@ def cmd_metrics(a) -> int:
     return 0
 
 
-def cmd_sources(a) -> int:
-    from . import sources
-
-    if a.ingest:
-        print(sources.ingest())
-    conf = load_org().connectors.get("openwiki", {"access": f"person:{pseudonym(os.environ.get('KF_PERSON', ''))}"})
-    items = sources.catalog(conf)
-    if a.search:
-        for s, line in sources.search(items, a.search):
-            print(f"{s.id}: {line}")
-        return 0
-    print(sources.render(items))
-    return 0
-
-
-def cmd_seed(a) -> int:
-    src, scope = Path(a.dir), label_scope(a.scope)
-    changes: dict[str, str | None] = {}
-    if (src / "goals.md").exists():
-        changes["goals.md"] = (src / "goals.md").read_text()
-    for f in sorted((src / "domain").glob("*.md")):
-        changes[f"domain/{f.name}"] = f.read_text()
-    for f in sorted((src / "skills").glob("*/*")):
-        rel = f"skills/{f.parent.name}/{f.name}"
-        if FILE.match(rel):
-            changes[rel] = f.read_text()
-    if not changes:
-        print(f"nothing to seed in {src}")
-        return 1
-    kb = _store().kb(scope)
-    print(f"pushed {len(changes)} files to {kb.repo}: {kb.push(changes, parent=kb.pull().commit)}")
-    if a.promote:
-        kb.promote(kb.pull().commit)
-        print("promoted to production")
-    return 0
 
 
 def cmd_import(a) -> int:
@@ -210,9 +153,6 @@ def cmd_import(a) -> int:
     return 0
 
 
-def cmd_whoami(a) -> int:
-    print(f"{a.identity} -> {pseudonym(a.identity)} (your scope is person:{pseudonym(a.identity)})")
-    return 0
 
 
 def cmd_flag_server(a) -> int:
@@ -227,14 +167,10 @@ def parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
     agents = ["claude", "codex", "agents"]
 
-    for name, fn, help_ in (("run", cmd_run, "review, replay test, keep or roll back"),
-                            ("review", cmd_review, "only the curator's review")):
-        s = sub.add_parser(name, help=help_)
-        s.add_argument("--model", default=None, help="for example ollama:qwen3:8b (default: KF_MODEL)")
-        s.add_argument("--tools", default=None, help="MODULE:FUNC returning extra tools to check facts with")
-        if name == "run":
-            s.add_argument("--judge", default=None, help="model for the replay judge (default: --model)")
-        s.set_defaults(fn=fn)
+    s = sub.add_parser("run", help="the nightly run: read chats, curate, test, keep or wait, dream")
+    s.add_argument("--model", default=None, help="for example claude-code:sonnet (default: KF_MODEL)")
+    s.add_argument("--judge", default=None, help="model for the replay judge (default: --model)")
+    s.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("approve", help="move a scope's staging version to production")
     s.add_argument("--scope", required=True, help="org, team:<name> or person:<email>")
@@ -253,16 +189,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--weeks", type=int, default=4)
     s.set_defaults(fn=cmd_metrics)
 
-    s = sub.add_parser("sources", help="what OpenWiki pulled in")
-    s.add_argument("--ingest", action="store_true", help="run `openwiki ingest all` first")
-    s.add_argument("--search", default=None, help="find files containing these words")
-    s.set_defaults(fn=cmd_sources)
 
-    s = sub.add_parser("seed", help="load existing skills/, domain/, goals.md into a scope")
-    s.add_argument("dir")
-    s.add_argument("--scope", default="org")
-    s.add_argument("--promote", action="store_true")
-    s.set_defaults(fn=cmd_seed)
 
     s = sub.add_parser("import", help="past Claude Code sessions into LangSmith")
     s.add_argument("agent", choices=["claude"])
@@ -273,9 +200,6 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--send", action="store_true", help="actually send (default: only show)")
     s.set_defaults(fn=cmd_import)
 
-    s = sub.add_parser("whoami", help="your anonymous label")
-    s.add_argument("identity")
-    s.set_defaults(fn=cmd_whoami)
 
     sub.add_parser("flag-server", help="the flag_knowledge MCP server (stdio)").set_defaults(fn=cmd_flag_server)
     s = sub.add_parser("setup", help="connect every agent on this machine (Claude Code, Codex, OpenCode)")

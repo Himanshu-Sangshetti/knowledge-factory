@@ -1,10 +1,6 @@
-"""The curator: a Deep Agent that turns signals into knowledge.
-
-It reads the conversations that show a problem (reader.py), searches the connectors for how
-the work is really done, and writes workflows, domain knowledge and goals (knowledge) or facts and
-preferences (memory) into the right scope. Every write
-passes the rules in checks.py. Tools passed in as `check_tools` (a database, a repository) count
-as fact checks.
+"""The curator: a Deep Agent that turns the moments agents fell short into knowledge or memory.
+It reads those moments and the connectors, then writes workflows, domains, standard work, goals
+or memory notes into the right tier. Every write passes the rules in checks.py.
 """
 
 from __future__ import annotations
@@ -69,20 +65,9 @@ def clean(content: str) -> str:
     return content if content.endswith("\n") else content + "\n"
 
 
-def watch(tools, state: dict):
-    """Wrap fact-checking tools so a call to one is recorded as a fact check."""
-    from langchain_core.tools import StructuredTool
-
-    def wrap(t):
-        def run(**kwargs):
-            state["checked"] = True
-            return t.invoke(kwargs)
-        return StructuredTool.from_function(func=run, name=t.name, description=t.description,
-                                            args_schema=t.args_schema)
-    return [wrap(t) for t in tools]
 
 
-def make_tools(store: Store | None = None, client=None, org: Org | None = None, check_tools=(),
+def make_tools(store: Store | None = None, client=None, org: Org | None = None,
                stop=lambda: False, reader=None):
     """The curator's own tools, plus a `state` it shares with connector tools. `stop()` turns true
     when the token budget is spent. `store`, `client` and `org` can be swapped out in tests."""
@@ -354,26 +339,25 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None, 
         return f"Recorded {len(state['clusters'])} clusters."
 
     tools = [review_signals, read_conversation, list_knowledge, read_knowledge, report_clusters,
-             write_knowledge, edit_knowledge, delete_knowledge, remember, read_memory, forget,
-             *watch(check_tools, state)]
+             write_knowledge, edit_knowledge, delete_knowledge, remember, read_memory, forget]
     if "openwiki" in org.connectors or sources.home().is_dir():
         tools[2:2] = [search_openwiki, read_openwiki]
     return tools, state
 
 
-def make_curator(model, extra_tools=(), store: Store | None = None, client=None, org: Org | None = None,
+def make_curator(model, store: Store | None = None, client=None, org: Org | None = None,
                  connector_tools=(), stop=lambda: False, reader=None):
     """The curator as a Deep Agent, with its own skills. Returns (agent, state)."""
     from deepagents import create_deep_agent
 
-    tools, state = make_tools(store, client, org, check_tools=extra_tools, stop=stop, reader=reader)
+    tools, state = make_tools(store, client, org, stop=stop, reader=reader)
     agent = create_deep_agent(model=model, tools=[*tools, *connector_tools], skills=["/skills/"],
                               system_prompt=curator_instructions(), name="knowledge-curator")
     return agent, state
 
 
 async def review(model, org: Org | None = None, store: Store | None = None, client=None,
-                 extra_tools=(), callbacks=(), stop=lambda: False, reader=None) -> tuple[str, dict]:
+                 callbacks=(), stop=lambda: False, reader=None) -> tuple[str, dict]:
     """One review: load the connectors, run the curator. Returns its reply and what it saw and wrote."""
     from .connectors import mcp_tools
     from .subscription import ClaudeCode
@@ -386,7 +370,7 @@ async def review(model, org: Org | None = None, store: Store | None = None, clie
     org = org or load_org()
     holder: dict = {}
     conn = await mcp_tools(org.connectors, lambda name, access: holder["state"]["record"](name, access))
-    agent, holder["state"] = make_curator(model, extra_tools, store, client, org, connector_tools=conn, stop=stop,
+    agent, holder["state"] = make_curator(model, store, client, org, connector_tools=conn, stop=stop,
                                           reader=reader)
     out = await agent.ainvoke({"messages": [{"role": "user", "content": REVIEW_PROMPT}],
                                "files": curator_skills()},
