@@ -134,16 +134,22 @@ LABEL = "com.knowledge-factory.nightly"
 
 
 def nightly(dry: bool, log: list[str], hour: int = 3, minute: int = 17) -> None:
-    """Run `kf run` every night: launchd on macOS, cron elsewhere. Output goes to ~/.knowledge-factory/nightly.log."""
+    """Run `kf run` every night: launchd on macOS, cron elsewhere. Output goes to ~/.knowledge-factory/nightly.log.
+    The job keeps this shell's PATH, so it finds the agent CLIs (claude, codex, cursor-agent) the run calls."""
+    from shlex import quote
+    from xml.sax.saxutils import escape
+
     kf = str(Path(sys.executable).with_name("kf"))
     out = HOME / "nightly.log"
+    path = os.environ.get("PATH", "")
     if sys.platform == "darwin":
         plist = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
         body = (f'<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key><string>{LABEL}</string>'
                 f'<key>ProgramArguments</key><array><string>{kf}</string><string>run</string></array>'
                 f'<key>StartCalendarInterval</key><dict><key>Hour</key><integer>{hour}</integer><key>Minute</key>'
                 f'<integer>{minute}</integer></dict><key>StandardOutPath</key><string>{out}</string>'
-                f'<key>StandardErrorPath</key><string>{out}</string></dict></plist>\n')
+                f'<key>StandardErrorPath</key><string>{out}</string>'
+                f'<key>EnvironmentVariables</key><dict><key>PATH</key><string>{escape(path)}</string></dict></dict></plist>\n')
         log.append(f"wrote {plist} (kf run nightly at {hour:02d}:{minute:02d})")
         if not dry:
             plist.parent.mkdir(parents=True, exist_ok=True)
@@ -151,7 +157,7 @@ def nightly(dry: bool, log: list[str], hour: int = 3, minute: int = 17) -> None:
             _run(["launchctl", "unload", str(plist)], dry, [])
             _run(["launchctl", "load", str(plist)], dry, log)
     else:
-        line = f"{minute} {hour} * * * {kf} run >> {out} 2>&1"
+        line = f"{minute} {hour} * * * PATH={quote(path)} {kf} run >> {out} 2>&1"
         log.append(f"cron: {line}")
         if not dry:
             cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True, check=False).stdout
