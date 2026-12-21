@@ -95,7 +95,7 @@ def levels(org: Org) -> list[str]:
 
 def dream_all(org: Org, store: Store, usage=None, model=None) -> list[dict]:
     """Fold each level's notes into its memory (memory.dream), on KF_DREAM_MODEL, else KF_MODEL.
-    Models that call tools go through LangMem; a Claude subscription returns the whole record."""
+    Models that call tools go through LangMem; an agent plan returns the whole record."""
     from . import memory
     from .models import make_model
 
@@ -105,8 +105,6 @@ def dream_all(org: Org, store: Store, usage=None, model=None) -> list[dict]:
         if not mem.load()["notes"]:
             continue
         m = model or make_model(os.environ.get("KF_DREAM_MODEL") or os.environ.get("KF_MODEL") or "ollama:qwen3:8b")
-        from .subscription import ClaudeCode
-
         out.append(memory.dream(mem, m, level, callbacks=[usage] if usage else []))
     return out
 
@@ -145,10 +143,10 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
     rep = Report(reply=reply, tokens_read=read, clusters=state.get("clusters", []))
     convs = list(state["convs"].values())
     if answer is None:
-        from .subscription import ClaudeCode
+        from .subscription import Plan
 
-        answer = (replay.agent_target(model.model, lambda n: other.__setitem__("replay", other.get("replay", 0) + n))
-                  if isinstance(model, ClaudeCode) else replay.qa_target(model.with_config(callbacks=[steps["replay"]])))
+        answer = (replay.agent_target(model.agent, model.model, lambda n: other.__setitem__("replay", other.get("replay", 0) + n))
+                  if isinstance(model, Plan) else replay.qa_target(model.with_config(callbacks=[steps["replay"]])))
     judge = judge or replay.llm_judge((judge_model or model).with_config(callbacks=[steps["judge"]]))
 
     def test(scope: str, fix: list, rest: list) -> None:
@@ -173,9 +171,9 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
         else:
             rollback(kb, latest, prod)
 
-    from .subscription import ClaudeCode
+    from .subscription import Plan
 
-    per_answer = 52000 if isinstance(model, ClaudeCode) else 3000  # rough tokens per replayed answer
+    per_answer = 52000 if isinstance(model, Plan) else 3000  # rough tokens per replayed answer
     for scope in levels(org):  # tests a person said yes to on an earlier night
         waiting = store.kb(scope).pull().files.get(PENDING)
         if waiting and json.loads(waiting).get("approved"):

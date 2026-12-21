@@ -55,7 +55,7 @@ Then tell the person:
 
 - Setup is done. From now on their chats are traced, and each night the factory turns the moments their agents fell short into knowledge.
 - If Codex is installed, they need to type `/hooks` in Codex once and trust the LangSmith hook. That is the one step you cannot do for them.
-- To start from past work today: `uv run kf import claude --days 14 --send`, then `uv run kf run`.
+- To start from past work today: `uv run kf import claude --days 14 --send` (or `codex`), then `uv run kf run`.
 - From now on they use it by asking their agent: "what does the knowledge factory know about me?", "share my <workflow> with team:<name>", "what is waiting for my approval?".
 
 ## If something fails

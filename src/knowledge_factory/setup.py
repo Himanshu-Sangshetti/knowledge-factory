@@ -70,8 +70,10 @@ def write_config(email: str, key: str, endpoint: str, company: str, dry: bool, l
                          for ln in text.splitlines()) + "\n"
     env = {"KF_PERSON": email, "KF_TRACE_PERSON": email, "LANGSMITH_API_KEY": key,
            "LANGSMITH_ENDPOINT": endpoint, "KF_TRACE_PROJECTS": "claude-code,codex,opencode"}
-    if "KF_MODEL" not in tomllib.loads(text).get("env", {}) and shutil.which("claude"):
-        env["KF_MODEL"] = "claude-code"  # the nightly run uses the Claude plan, not a small local model
+    plan = next((a for cli, a in (("claude", "claude-code"), ("codex", "codex"), ("cursor-agent", "cursor"))
+                 if shutil.which(cli)), None)
+    if "KF_MODEL" not in tomllib.loads(text).get("env", {}) and plan:
+        env["KF_MODEL"] = plan  # the nightly run uses the person's own agent plan, not a small local model
     text = set_env(text, env)
     tomllib.loads(text)  # never write a file that does not parse
     log.append(f"wrote {path} (your label, LangSmith key, company, model {tomllib.loads(text)['env'].get('KF_MODEL', 'default')})")

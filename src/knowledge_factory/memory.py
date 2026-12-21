@@ -124,7 +124,7 @@ def _apply(mem: Memory, data: dict, rec: Record, level: str) -> dict:
 
 def dream_whole(mem: Memory, model, level: str, data: dict, callbacks=()) -> dict:
     """Dreaming as one call that returns the whole updated record, for models without tool calls
-    (Claude through a subscription). Same rules, same structure, same guard."""
+    (a coding agent plan). Same rules, same structure, same guard."""
     import re
 
     current = {k: data[k] for k in ("profile", "facts", "episodes")}
@@ -149,12 +149,12 @@ def dream(mem: Memory, model, level: str, manager=None, callbacks=()) -> dict:
     """Fold the day's notes into the level's memory with LangMem, then clear the notes."""
     from langmem import create_memory_manager
 
-    from .subscription import ClaudeCode
+    from .subscription import Plan
 
     data = mem.load()
     if not data["notes"]:
         return {"level": level, "changed": False}
-    if isinstance(model, ClaudeCode) and manager is None:
+    if isinstance(model, Plan) and manager is None:
         return dream_whole(mem, model, level, data, callbacks)
     if callbacks and manager is None:
         model = model.with_config(callbacks=list(callbacks))

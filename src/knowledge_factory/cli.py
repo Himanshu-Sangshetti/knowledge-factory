@@ -135,21 +135,23 @@ def cmd_import(a) -> int:
     if not who:
         print("Who are you? Pass --person you@company.com or set KF_PERSON.")
         return 1
-    files = importer.sessions(a.days, a.folder)
-    items = [t for f in files for t in importer.turns(f)]
+    files = importer.sessions(a.days, a.folder, agent=a.agent)
+    read = importer.codex_turns if a.agent == "codex" else importer.turns
+    items = [t for f in files for t in read(f)]
     print(f"{len(files)} sessions, {len(items)} messages, {sum(t['tokens'] for t in items)} tokens, "
           f"last {a.days} days; keys, tokens and emails removed.")
     for t in items[:3]:
         print(f"- [{t['folder']}] {t['request'][:160]!r} -> {len(t['replies'])} replies, {len(t['calls'])} tool calls")
     if not a.send:
-        print(f"Nothing sent. Run again with --send to import into LangSmith project {a.project!r}.")
+        print("Nothing sent. Run again with --send to import into LangSmith.")
         return 0
     from langsmith import Client
 
     client = Client()
-    n = importer.send(client, a.project, who, items)
+    project = a.project or ("codex" if a.agent == "codex" else "claude-code")
+    n = importer.send(client, project, who, items, agent="codex" if a.agent == "codex" else "claude-code")
     client.flush() if hasattr(client, "flush") else None
-    print(f"sent {n} traces to {a.project}")
+    print(f"sent {n} traces to {project}")
     return 0
 
 
@@ -168,7 +170,7 @@ def parser() -> argparse.ArgumentParser:
     agents = ["claude", "codex", "agents"]
 
     s = sub.add_parser("run", help="the nightly run: read chats, curate, test, keep or wait, dream")
-    s.add_argument("--model", default=None, help="for example claude-code:sonnet (default: KF_MODEL)")
+    s.add_argument("--model", default=None, help="claude-code, codex or cursor (add :<model>), or a provider model (default: KF_MODEL)")
     s.add_argument("--judge", default=None, help="model for the replay judge (default: --model)")
     s.set_defaults(fn=cmd_run)
 
@@ -191,12 +193,12 @@ def parser() -> argparse.ArgumentParser:
 
 
 
-    s = sub.add_parser("import", help="past Claude Code sessions into LangSmith")
-    s.add_argument("agent", choices=["claude"])
+    s = sub.add_parser("import", help="past Claude Code or Codex sessions into LangSmith")
+    s.add_argument("agent", choices=["claude", "codex"])
     s.add_argument("--days", type=int, default=14)
     s.add_argument("--folder", default=None, help="only sessions from project folders containing this")
     s.add_argument("--person", default=None, help="you@company.com (default: KF_PERSON)")
-    s.add_argument("--project", default="claude-code")
+    s.add_argument("--project", default=None, help="default: claude-code or codex")
     s.add_argument("--send", action="store_true", help="actually send (default: only show)")
     s.set_defaults(fn=cmd_import)
 

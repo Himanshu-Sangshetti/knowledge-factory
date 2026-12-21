@@ -255,7 +255,7 @@ def test_it_runs_on_a_claude_plan_and_stops_cleanly_at_a_usage_limit(monkeypatch
 
     monkeypatch.setattr(subscription, "claude", claude)
     counted = []
-    assert replay.agent_target("sonnet", counted.append)("FY is Jul-Jun.", "FY2024 revenue?", str(tmp_path)) == "done"
+    assert replay.agent_target("claude-code", "sonnet", counted.append)("FY is Jul-Jun.", "FY2024 revenue?", str(tmp_path)) == "done"
     assert "Read,Grep,Glob" in seen["extra"] and str(tmp_path) in seen["extra"] and counted == [5]
 
     monkeypatch.undo()  # back to the real claude(), with a usage limit coming back from the CLI

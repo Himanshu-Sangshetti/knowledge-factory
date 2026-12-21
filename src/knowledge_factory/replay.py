@@ -123,21 +123,20 @@ def qa_target(model) -> Callable[..., str]:
     return answer
 
 
-def agent_target(model: str = "", count: Callable[[int], None] = lambda n: None) -> Callable[..., str]:
-    """Answers as the person's own Claude Code would, on their subscription: the knowledge is its
-    CLAUDE.md, and it can read (never change) the folder the person was working in."""
+def agent_target(agent: str = "claude-code", model: str = "", count: Callable[[int], None] = lambda n: None) -> Callable[..., str]:
+    """Answers as the person's own agent would, on their plan: the knowledge is its CLAUDE.md or
+    AGENTS.md, and it can read (never change) the folder the person was working in."""
     from . import subscription
 
     def answer(knowledge: str, request: str, folder: str = "") -> str:
         tmp = Path(tempfile.mkdtemp(prefix="kf-replay-"))
         try:
-            (tmp / "CLAUDE.md").write_text(knowledge or "(no company knowledge)")
-            extra = ["--tools", "Read,Grep,Glob", "--allowedTools", "Read", "Grep", "Glob", "--permission-mode", "dontAsk"]
-            if folder and Path(folder).is_dir():
-                extra += ["--add-dir", folder]
-            out = subscription.claude(request, model=model, cwd=str(tmp), extra=extra, timeout=600)
-            count(subscription.tokens(out))
-            return str(out.get("result", ""))
+            for name in ("CLAUDE.md", "AGENTS.md"):
+                (tmp / name).write_text(knowledge or "(no company knowledge)")
+            out = subscription.ask(agent, request, model=model, cwd=str(tmp),
+                                   read=folder if folder and Path(folder).is_dir() else "", timeout=600)
+            count(out["tokens"])
+            return out["result"]
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     return answer

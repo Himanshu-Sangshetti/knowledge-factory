@@ -49,6 +49,7 @@ To learn from work you have already done, import past Claude Code sessions. It s
 ```bash
 uv run kf import claude --days 14          # shows counts and samples, sends nothing
 uv run kf import claude --days 14 --send
+uv run kf import codex --days 14 --send   # past Codex sessions
 ```
 
 ## Run it hosted
@@ -61,7 +62,7 @@ uv run python scripts/sync_factory.py && cd factory && uv run mda deploy
 
 ## Models and cost
 
-`KF_MODEL` picks the curator's model. `claude-code` (or `claude-code:sonnet`) runs everything on a Claude subscription with no API key. Any LangChain model string works too, for example `anthropic:claude-sonnet-5-5` or `ollama:qwen3:8b`. `KF_READER_MODEL` and `KF_DREAM_MODEL` can pick cheaper models for those steps.
+`KF_MODEL` picks the curator's model. `claude-code`, `codex` or `cursor` (add `:<model>`, for example `claude-code:sonnet`) runs everything on that agent's plan with no API key; setup picks the one you have. Codex runs without your plugins. Cursor has no way to skip plugins, so a Cursor plugin that adds text to every reply will also add it to the factory's answers. Any LangChain model string works too, for example `anthropic:claude-sonnet-5-5` or `ollama:qwen3:8b`. `KF_READER_MODEL` and `KF_DREAM_MODEL` can pick cheaper models for those steps.
 
 A run never spends more than `KF_TOKEN_BUDGET`, or more than `KF_TOKEN_SHARE` of the tokens in the chats it learned from. Reading a chat in full costs the most, and it happens once per message. `kf run` prints the tokens for each step: reader, curator, replay, judge, dreaming.
 
@@ -106,7 +107,7 @@ src/knowledge_factory/
   hub.py, memory.py         knowledge in Context Hub; memory and dreaming
   sync.py, people.py        share into agent files; share and approve between people
   mcp_server.py, setup.py   the agents' tools; kf setup
-  subscription.py           run on a Claude subscription
+  subscription.py           run on a Claude Code, Codex or Cursor plan
 factory/                    the curator as a Managed Deep Agent, for running it hosted
 scripts/sync_factory.py     copies the curator into factory/ before a deploy
 docs/                       diagrams and the design standard

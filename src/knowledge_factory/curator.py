@@ -364,13 +364,13 @@ async def review(model, org: Org | None = None, store: Store | None = None, clie
                  callbacks=(), stop=lambda: False, reader=None) -> tuple[str, dict]:
     """One review: load the connectors, run the curator. Returns its reply and what it saw and wrote."""
     from .connectors import mcp_tools
-    from .subscription import ClaudeCode
+    from .subscription import Plan
 
-    if isinstance(model, ClaudeCode):  # the subscription runs its own agent loop over the same tools
+    if isinstance(model, Plan):  # the person's agent runs its own loop over the same tools
         import asyncio
 
         from . import subscription
-        return await asyncio.to_thread(subscription.review, model.model)
+        return await asyncio.to_thread(subscription.review, model.agent, model.model)
     org = org or load_org()
     holder: dict = {}
     conn = await mcp_tools(org.connectors, lambda name, access: holder["state"]["record"](name, access))

@@ -1,6 +1,6 @@
 """Build a chat model from one string, for example `ollama:qwen3:8b` or
-`google_genai:gemini-3.5-flash`. `claude-code` (or `claude-code:sonnet`) runs on the logged-in
-Claude subscription instead of an API key. KF_MODEL_RPM caps requests per minute.
+`google_genai:gemini-3.5-flash`. `claude-code`, `codex` or `cursor` (optionally `:<model>`, for example
+`claude-code:sonnet`) runs on that agent's logged-in plan instead of an API key. KF_MODEL_RPM caps requests per minute.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ def model_name() -> str:
 
 def make_model(name: str | None = None):
     name = name or model_name()
-    if name.split(":")[0] == "claude-code":
-        from .subscription import ClaudeCode
+    from .subscription import AGENTS, Plan
 
-        return ClaudeCode(model=name.partition(":")[2])
+    if name.split(":")[0] in AGENTS:
+        return Plan(agent=name.split(":")[0], model=name.partition(":")[2])
     if name.startswith("ollama:"):
         from langchain_ollama import ChatOllama
 
