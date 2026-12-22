@@ -14,7 +14,7 @@ import os
 import re
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path.home() / ".claude" / "projects"
@@ -115,20 +115,58 @@ def sessions(days: int, folder: str | None = None, root: Path | None = None, age
                   key=lambda p: p.stat().st_mtime)
 
 
-def send(client, project: str, person: str, items: list[dict], agent: str = "claude-code") -> int:
-    seen: dict[str, int] = {}
+def _limit_reason(error: Exception) -> str:
+    # The SDK wraps an HTTP error whose message includes the request URL and the entire response.
+    response = getattr(error.__cause__ or error.__context__, "response", None)
+    if response is None:
+        detail = str(error)
+    else:
+        try:
+            detail = response.json()
+        except ValueError:
+            detail = response.text
+        if isinstance(detail, dict):
+            detail = detail.get("detail") or detail.get("message") or detail.get("error")
+            if isinstance(detail, dict):
+                detail = detail.get("message")
+    if not isinstance(detail, str) or detail.lstrip().startswith("<"):
+        return "HTTP 429"
+    line = " ".join(clean(detail).split())
+    return "".join(c for c in line if c.isprintable())[:240] or "HTTP 429"
+
+
+def oldest_message_date(items: list[dict]) -> date | None:
+    dates = []
     for t in items:
+        try:
+            stamp = datetime.fromisoformat(t["time"])
+            utc = stamp.replace(tzinfo=stamp.tzinfo or UTC).astimezone(UTC)
+            dates.append(utc.date())
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return min(dates, default=None)
+
+
+def send(client, project: str, person: str, items: list[dict], agent: str = "claude-code") -> tuple[int, str | None]:
+    """Return the number processed and, if LangSmith stopped the import, its reason."""
+    from langsmith.utils import LangSmithRateLimitError
+
+    seen: dict[str, int] = {}
+    for sent, t in enumerate(items):
         start = datetime.fromisoformat(t["time"]) if t["time"] else datetime.now(UTC)
         key = f"{project}/{t['session']}/{t['time']}"
         n = seen[key] = seen.get(key, -1) + 1  # resumed chats write many messages with one timestamp
-        client.create_run(
-            id=uuid.uuid5(uuid.NAMESPACE_URL, key + (f"/{n}" if n else "")), name=agent, run_type="chain",
-            project_name=project, start_time=start, end_time=start + timedelta(seconds=1),
-            inputs={"messages": [{"role": "user", "content": t["request"]}]},
-            outputs={"messages": [{"role": "assistant", "content": "\n\n".join(t["replies"]), "tool_calls": t["calls"]}]},
-            extra={"metadata": {"thread_id": t["session"], "user": person, "ls_integration": agent,
-                                "folder": t["folder"], "cwd": t.get("cwd", ""), "kf_tokens": t["tokens"],
-                                "imported": True}})
+        try:
+            client.create_run(
+                id=uuid.uuid5(uuid.NAMESPACE_URL, key + (f"/{n}" if n else "")), name=agent, run_type="chain",
+                project_name=project, start_time=start, end_time=start + timedelta(seconds=1),
+                inputs={"messages": [{"role": "user", "content": t["request"]}]},
+                outputs={"messages": [{"role": "assistant", "content": "\n\n".join(t["replies"]), "tool_calls": t["calls"]}]},
+                extra={"metadata": {"thread_id": t["session"], "user": person, "ls_integration": agent,
+                                    "folder": t["folder"], "cwd": t.get("cwd", ""), "kf_tokens": t["tokens"],
+                                    "imported": True}})
+        except LangSmithRateLimitError as e:
+            return sent, _limit_reason(e)
     if hasattr(client, "flush"):  # uploads are queued in the background; send them before returning
         client.flush()
-    return len(items)
+    return len(items), None

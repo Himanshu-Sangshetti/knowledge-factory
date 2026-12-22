@@ -129,6 +129,8 @@ def cmd_metrics(a) -> int:
 
 
 def cmd_import(a) -> int:
+    from datetime import UTC, datetime
+
     from . import importer
 
     who = a.person or os.environ.get("KF_PERSON")
@@ -137,6 +139,8 @@ def cmd_import(a) -> int:
         return 1
     files = importer.sessions(a.days, a.folder, agent=a.agent)
     read = importer.codex_turns if a.agent == "codex" else importer.turns
+    # --days selects files by mtime. Keep the whole original window so repeated timestamps retain their IDs.
+    since = datetime.fromtimestamp(files[0].stat().st_mtime, UTC).date() if files else None
     items = [t for f in files for t in read(f)]
     print(f"{len(files)} sessions, {len(items)} messages, {sum(t['tokens'] for t in items)} tokens, "
           f"last {a.days} days; keys, tokens and emails removed.")
@@ -147,11 +151,22 @@ def cmd_import(a) -> int:
         return 0
     from langsmith import Client
 
-    client = Client()
+    client = Client(auto_batch_tracing=False)  # observe quota errors before moving to the next message
     project = a.project or ("codex" if a.agent == "codex" else "claude-code")
-    n = importer.send(client, project, who, items, agent="codex" if a.agent == "codex" else "claude-code")
-    client.flush() if hasattr(client, "flush") else None
-    print(f"sent {n} traces to {project}")
+    n, limit = importer.send(client, project, who, items, agent="codex" if a.agent == "codex" else "claude-code")
+    sampled = client.tracing_sample_rate is not None and client.tracing_sample_rate < 1
+    if limit is not None:
+        action = "Processed" if sampled else "Sent"
+        note = " (trace sampling is enabled)" if sampled else ""
+        oldest = importer.oldest_message_date(items[n:])
+        dates = f" Oldest dated unsent message: {oldest} UTC." if oldest else ""
+        print(f"{action} {n} of {len(items)} messages{note} before hitting a LangSmith limit ({limit}).{dates} "
+              f"Rerun the same import with --days reaching back to the start of {since} UTC.", file=sys.stderr)
+        return 1
+    if sampled:
+        print(f"processed {n} messages for {project} (trace sampling is enabled)")
+    else:
+        print(f"sent {n} traces to {project}")
     return 0
 
 
