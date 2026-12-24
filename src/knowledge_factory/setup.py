@@ -169,10 +169,6 @@ def setup(email: str, key: str, endpoint: str = "https://api.smith.langchain.com
           only: list[str] | None = None, dry: bool = False, run_nightly: bool = False) -> list[str]:
     log: list[str] = []
     write_config(email, key, endpoint, company, dry, log)
-    link = HOME / "kf"  # one known place, so the Gyoza app finds this install
-    if not dry:
-        link.unlink(missing_ok=True)
-        link.symlink_to(Path(sys.executable).with_name("kf"))
     found = [a for a in (only or AGENTS) if shutil.which(a)]
     for name in found:
         log.append(f"-- {name}")

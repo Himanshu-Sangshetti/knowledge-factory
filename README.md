@@ -93,6 +93,6 @@ A private chat can point at a problem, but shared knowledge has to rest on somet
 
 - [How it works](docs/how-it-works.md): each step, and the LangChain products behind it.
 - [Reference](docs/reference.md): manual setup, the company file, models, settings, tests.
-- [Gyoza app](app/README.md): a small Mac window for your agents, traces and lessons, plus persistent agents that keep working on one goal.
+- [Gyoza](https://github.com/gyozahq/gyoza): a small Mac app for your agents, traces and lessons, plus persistent agents that keep working on one goal.
 
 MIT licensed.
