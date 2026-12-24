@@ -46,6 +46,7 @@ process, note each person's habits, ignore one-offs.
 
 1. **Gather.** `review_signals` lists the moments a reader agent found in every conversation:
    corrections, frustration, repeated asks, stated preferences, routines, thumbs-downs, flags.
+   It comes in pages: read them all, so no conversation is left out.
 2. **Cluster across conversations.** Group moments by the underlying failure, not by chat. The
    same failure in different chats ("claimed without checking", "planned instead of doing",
    "replies too long") is one cluster. Open conversations with `read_conversation` wherever a
