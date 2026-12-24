@@ -20,20 +20,27 @@ AGENT_TARGET = {"claude-code": "claude", "codex": "codex", "opencode": "opencode
 
 
 def _production(store: Store, scope: str) -> Snapshot:
-    kb = store.kb(scope)
-    return kb.pull(PRODUCTION) if kb.version(PRODUCTION) else Snapshot(None, {})
+    try:
+        return store.kb(scope).pull(PRODUCTION)
+    except Exception:  # noqa: BLE001 - no production tag yet
+        return Snapshot(None, {})
+
+
+def changed(latest: Snapshot, prod: Snapshot) -> list[str]:
+    """Knowledge files that differ between two versions (proposals are the factory's own notes)."""
+    return sorted(p for p in set(latest.files) | set(prod.files)
+                  if not p.startswith("proposals/") and latest.files.get(p) != prod.files.get(p))
 
 
 def live(store: Store, scopes: list[str]) -> tuple[dict[str, Snapshot], set[str]]:
-    """What agents load: each scope's production version, or, with KF_UNTESTED=1, its newest
-    version when that is ahead, so a lesson reaches agents the same day. Returns the snapshots
-    and the scopes whose version is not tested yet."""
+    """What agents load: each level's production version. With KF_UNTESTED=1 a person's own level
+    loads its newest version, so their lessons reach their agents the same day."""
     from .config import settings
 
-    snaps, untested = {}, set()
+    snaps, untested, newest = {}, set(), settings().untested
     for s in scopes:
         snaps[s] = _production(store, s)
-        if settings().untested:
+        if newest and s.startswith("person:"):  # shared levels still wait for their owners' OK
             latest = store.kb(s).pull()
             if latest.commit and latest.commit != snaps[s].commit:
                 snaps[s], _ = latest, untested.add(s)
@@ -116,13 +123,11 @@ def pending(org: Org, store: Store, who: str) -> str:
             out.append(f"## {scope}\nA new change needs testing first. The test replays {len(test['fix']) + len(test['rest'])} "
                        f"past cases and costs about {test['estimate']:,} tokens. Say yes to run it tonight (approve_test).")
             continue
-        changed = sorted(p for p in set(latest.files) | set(prod.files)
-                         if not p.startswith("proposals/") and latest.files.get(p) != prod.files.get(p))
-        if changed:
+        if changed(latest, prod):
             note = ""
             if REVIEW in latest.files:
                 note = "\nThe test could not judge this change (" + json.loads(latest.files[REVIEW])["why"] + ") Read it, then approve or not."
-            out.append(f"## {scope}\n" + "\n".join(f"- {p}" for p in changed) + note)
+            out.append(f"## {scope}\n" + "\n".join(f"- {p}" for p in changed(latest, prod)) + note)
     return "\n\n".join(out) or "Nothing is waiting for your approval."
 
 
@@ -160,14 +165,30 @@ def approve(org: Org, store: Store, who: str, scope: str) -> str:
 
 
 def pull_here(org: Org, store: Store, who: str, agent: str, folder: Path) -> str:
-    """Write this person's live knowledge into the folder for the agent asking."""
+    """Write this person's live knowledge into the folder for the agent asking, and remember the
+    folder so later runs keep it fresh."""
+    from .config import HOME
     from .sync import sync
 
     target = AGENT_TARGET.get(agent, "agents")
     scopes = my_scopes(org, who, agent)
     snaps, untested = live(store, scopes)
     out = sync(snaps, target, folder, {s: store.mem(s).load() for s in scopes}, untested)
+    folders = json.loads((HOME / "synced.json").read_text()) if (HOME / "synced.json").exists() else {}
+    folders[str(Path(folder).resolve())] = [who, agent]
+    HOME.mkdir(parents=True, exist_ok=True)
+    (HOME / "synced.json").write_text(json.dumps(folders, indent=1))
     return f"Updated {out['instructions']}; skills: {', '.join(out['skills']) or 'none'}."
+
+
+def refresh_all(org: Org, store: Store) -> int:
+    """Rewrite every folder knowledge was synced into, after a run changed what is live."""
+    from .config import HOME
+
+    path = HOME / "synced.json"
+    folders = json.loads(path.read_text()) if path.exists() else {}
+    done = [pull_here(org, store, who, agent, Path(f)) for f, (who, agent) in folders.items() if Path(f).is_dir()]
+    return len(done)
 
 
 def agent_kind() -> str:

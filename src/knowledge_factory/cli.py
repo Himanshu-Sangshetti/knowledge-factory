@@ -20,23 +20,15 @@ def _store(org=None) -> Store:
 
 
 def cmd_sync(a) -> int:
-    from .sync import sync
+    from .people import pull_here
 
     who = a.person or os.environ.get("KF_PERSON")
     if not who:
         print("Who are you? Pass --person you@company.com or set KF_PERSON.")
         return 1
     org = load_org()
-    store = _store(org)
-    from .people import live
-
-    scopes = org.scopes_of(pseudonym(who))
-    snaps, untested = live(store, scopes)
-    memories = {scope: store.mem(scope).load() for scope in scopes}
-    out = sync(snaps, a.agent, Path(a.dir), memories, untested)
-    print(f"synced {', '.join(f'{s} {(v.commit or 'none')[:8]}' for s, v in snaps.items())} into "
-          f"{out['instructions']}; skills: {', '.join(out['skills']) or 'none'}"
-          + (f"; removed: {', '.join(out['removed'])}" if out["removed"] else ""))
+    agent = {"claude": "claude-code"}.get(a.agent, a.agent)
+    print(pull_here(org, _store(org), pseudonym(who), agent, Path(a.dir)))
     return 0
 
 
@@ -77,8 +69,10 @@ def cmd_run(a) -> int:
 
     _trace_factory()
     org = load_org()
-    rep = run(_model(a.model), org, _store(org), judge_model=_model(a.judge) if a.judge else None)
+    store = _store(org)
+    rep = run(_model(a.model), org, store, judge_model=_model(a.judge) if a.judge else None)
     print(rep.text())
+    _refresh_all(org, store)
     return 0
 
 
@@ -87,27 +81,32 @@ def cmd_watch(a) -> int:
 
     _trace_factory()
     org = load_org()
-    print(watch(_model(a.model), org, _store(org), hours=a.hours))
+    store = _store(org)
+    print(watch(_model(a.model), org, store, hours=a.hours))
+    _refresh_all(org, store)
     return 0
+
+
+def _refresh_all(org, store) -> None:
+    from .people import refresh_all
+
+    n = refresh_all(org, store)
+    if n:
+        print(f"refreshed {n} synced folder{'s' if n > 1 else ''}")
 
 
 def cmd_view(a) -> int:
-    from . import views
+    from . import agents, views
 
-    org = load_org()
-    store = _store(org)
-    who = os.environ.get("KF_PERSON", "")
-    data = {"lessons": lambda: views.lessons(org, store, who),
-            "conversations": lambda: views.conversations(store.kb("org").client, a.hours),
-            "watch": views.watch_state, "connections": views.connections, "agents": _agents}[a.what]()
+    def org_store():
+        org = load_org()
+        return org, _store(org)
+
+    data = {"lessons": lambda: views.lessons(*org_store(), os.environ.get("KF_PERSON", "")),
+            "conversations": lambda: views.conversations(org_store()[1].kb("org").client, a.hours),
+            "watch": views.watch_state, "connections": views.connections, "agents": agents.overview}[a.what]()
     print(json.dumps(data, default=str))
     return 0
-
-
-def _agents():
-    from .agents import overview
-
-    return overview()
 
 
 def cmd_drop(a) -> int:
@@ -140,7 +139,7 @@ def _refresh(folder, plan) -> None:
     from .people import pull_here
 
     org = load_org()
-    pull_here(org, _store(org), who, plan, folder)
+    pull_here(org, _store(org), pseudonym(who), plan, folder)
 
 
 def cmd_approve(a) -> int:

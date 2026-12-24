@@ -1,6 +1,8 @@
 // Every screen reads the factory through one call: kf(args) runs `kf <args>` and returns its output.
 const kf = (args) => window.__TAURI__.core.invoke("kf", { args });
 const json = async (args) => JSON.parse(await kf(args));
+const cache = {}; // each screen's last data, so clicking a row does not fetch it again
+const load = async (key, args, fresh) => (fresh || !cache[key] ? (cache[key] = await json(args)) : cache[key]);
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const ago = (t) => {
@@ -12,10 +14,10 @@ const loading = (title) => (main.innerHTML = `<h1>${title}</h1><p class="sub">Lo
 const fail = (title, e) => (main.innerHTML = `<h1>${title}</h1><p class="sub">Could not load: ${esc(e)}</p>`);
 
 const views = {
-  async agents(pick) {
-    loading("Agents");
+  async agents(pick, fresh) {
+    if (fresh || !cache.agents) loading("Agents");
     let list;
-    try { list = await json(["view", "agents"]); } catch (e) { return fail("Agents", e); }
+    try { list = await load("agents", ["view", "agents"], fresh); } catch (e) { return fail("Agents", e); }
     const cur = list.find((a) => a.name === pick) || list[0];
     main.innerHTML = `<h1>Agents</h1>
       <p class="sub">Each agent keeps one goal. On every turn its lead picks the next tasks and small workers do them on your own Claude or Codex plan.</p>
@@ -40,21 +42,21 @@ const views = {
       ev.preventDefault();
       const f = new FormData(ev.target);
       await kf(["agent", "new", f.get("name"), "--goal", f.get("goal"), "--plan", f.get("plan"), "--every", f.get("every")]);
-      views.agents(f.get("name"));
+      views.agents(f.get("name"), true);
     };
     main.querySelectorAll(".row").forEach((r) => (r.onclick = () => views.agents(r.dataset.name)));
     const run = main.querySelector("#run");
     if (run) run.onclick = async () => {
       run.disabled = true; run.textContent = "Working…";
       try { await kf(["agent", "turn", cur.name]); } catch (e) { alertLine(e); }
-      views.agents(cur.name);
+      views.agents(cur.name, true);
     };
   },
 
-  async traces(pick) {
-    loading("Traces");
+  async traces(pick, fresh) {
+    if (fresh || !cache.traces) loading("Traces");
     let convs;
-    try { convs = await json(["view", "conversations"]); } catch (e) { return fail("Traces", e); }
+    try { convs = await load("traces", ["view", "conversations"], fresh); } catch (e) { return fail("Traces", e); }
     const cur = convs.find((c) => c.thread === pick) || convs.find((c) => c.moments.length) || convs[0];
     main.innerHTML = `<h1>Traces</h1>
       <p class="sub">Your agents' recent conversations. Highlighted lines are where something went wrong, and the note under each says what the person wanted.</p>
@@ -68,10 +70,10 @@ const views = {
     main.querySelectorAll(".row").forEach((r) => (r.onclick = () => views.traces(r.dataset.t)));
   },
 
-  async lessons() {
+  async lessons(fresh) {
     loading("Lessons");
     let scopes;
-    try { scopes = await json(["view", "lessons"]); } catch (e) { return fail("Lessons", e); }
+    try { scopes = await load("lessons", ["view", "lessons"], fresh); } catch (e) { return fail("Lessons", e); }
     const untested = scopes.flatMap((s) => s.lessons).filter((l) => l.status === "untested").length;
     main.innerHTML = `<h1>Lessons</h1>
       <p class="sub">What your agents have learned from your chats. Untested lessons are in use already. Drop one if it is wrong, and tonight's run tests the rest.</p>
@@ -89,7 +91,7 @@ const views = {
     main.querySelectorAll(".drop").forEach((b) => (b.onclick = async () => {
       const l = b.closest(".lesson"); b.disabled = true; b.textContent = "Dropping…";
       await kf(["drop", "--scope", l.dataset.scope, "--path", l.dataset.path]);
-      views.lessons();
+      views.lessons(true);
     }));
   },
 
@@ -121,7 +123,7 @@ function timeline(a) {
 
 function transcript(c) {
   let turn = -1;
-  const byTurn = Object.groupBy ? Object.groupBy(c.moments, (m) => m.turn) : {};
+  const byTurn = Object.groupBy(c.moments, (m) => m.turn);
   return `<div class="bar"><b>${esc(c.agent)}</b><span class="when">${c.size} lines${c.size > c.lines.length ? `, first ${c.lines.length} shown` : ""}</span></div>` +
     groups(c.lines).map((g) => {
       if (Array.isArray(g)) {
@@ -149,7 +151,7 @@ function alertLine(e) { document.getElementById("pulse").textContent = String(e)
 
 document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-  views[b.dataset.view]();
+  b.dataset.view === "lessons" ? views.lessons(true) : views[b.dataset.view](undefined, true);
 }));
 
 async function pulse() {
@@ -158,4 +160,4 @@ async function pulse() {
     document.getElementById("pulse").textContent = `learning · checked ${ago(w.checked)}`;
   } catch { /* the pulse line is a hint only */ }
 }
-views.agents(); pulse(); setInterval(pulse, 60000);
+views.agents(); pulse(); setInterval(pulse, 5 * 60000);

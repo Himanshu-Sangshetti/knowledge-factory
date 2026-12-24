@@ -121,6 +121,7 @@ class Settings:
     ask_over: int = field(default_factory=lambda: int(os.environ.get("KF_REPLAY_ASK_OVER", "300000")))
     untested: bool = field(default_factory=lambda: os.environ.get("KF_UNTESTED", "0") == "1")
     watch_budget: int = field(default_factory=lambda: int(os.environ.get("KF_WATCH_BUDGET", "150000")))
+    watch_hours: int = field(default_factory=lambda: int(os.environ.get("KF_WATCH_HOURS", "24")))
 
 
 def settings() -> Settings:

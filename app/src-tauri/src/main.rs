@@ -1,6 +1,5 @@
-// The Gyoza window. The screens are plain web pages in ../ui; every one of them reads the
-// knowledge factory through the `kf` command below. While the app is open it also runs the
-// daytime run every 15 minutes and gives each persistent agent its turn when it is due.
+// The Gyoza window: plain web pages in ../ui that read the knowledge factory through `kf`.
+// While it is open it runs the daytime learning and the persistent agents' turns.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -39,16 +38,15 @@ async fn kf(args: Vec<String>) -> Result<String, String> {
 }
 
 fn main() {
-    thread::spawn(|| loop {
-        let _ = run(&["agent".into(), "turn".into()]);
-        thread::sleep(Duration::from_secs(60));
-    });
-    thread::spawn(|| loop {
-        // watch.sh, when the setup made one, also refreshes the agent files after learning
-        let script = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".knowledge-factory/watch.sh");
-        let _ = if script.exists() { Command::new(script).output().map(|_| ()).map_err(|e| e.to_string()) }
-                else { run(&["watch".into()]).map(|_| ()) };
-        thread::sleep(Duration::from_secs(15 * 60));
+    // one loop: agents get their turn every 5 minutes, learning runs every 15, both after a short wait
+    thread::spawn(|| {
+        for tick in 1u64.. {
+            thread::sleep(Duration::from_secs(5 * 60));
+            let _ = run(&["agent".into(), "turn".into()]);
+            if tick % 3 == 0 {
+                let _ = run(&["watch".into()]);
+            }
+        }
     });
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![kf])

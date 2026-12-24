@@ -10,7 +10,8 @@ import re
 
 from . import traces
 from .config import Org, pseudonym, settings
-from .hub import PRODUCTION, Store
+from .hub import Store
+from .people import _production, changed
 
 
 def _about(path: str, content: str) -> str:
@@ -23,34 +24,25 @@ def _about(path: str, content: str) -> str:
 
 
 def lessons(org: Org, store: Store, who: str) -> list[dict]:
-    """Every scope this person reads, with each lesson marked production, untested or removed."""
+    """Every level this person reads, with each lesson marked production or untested."""
     out = []
     for scope in org.scopes_of(pseudonym(who)):
-        kb = store.kb(scope)
-        latest = kb.pull()
-        prod_commit = kb.version(PRODUCTION)
-        prod = kb.pull(prod_commit).files if prod_commit else {}
-        items = []
-        for path in sorted(set(latest.files) | set(prod)):
-            if path.startswith("proposals/"):
-                continue
-            now, live = latest.files.get(path), prod.get(path)
-            status = "production" if now == live else ("removed" if now is None else "untested")
-            items.append({"path": path, "status": status, "about": _about(path, now or live or ""),
-                          "content": now if now is not None else live})
-        out.append({"scope": scope, "latest": latest.commit, "production": prod_commit, "lessons": items})
+        latest, prod = store.kb(scope).pull(), _production(store, scope)
+        new = set(changed(latest, prod))
+        items = [{"path": p, "status": "untested" if p in new else "production",
+                  "about": _about(p, latest.files[p]), "content": latest.files[p]}
+                 for p in sorted(latest.files) if not p.startswith("proposals/")]
+        out.append({"scope": scope, "latest": latest.commit, "production": prod.commit, "lessons": items})
     return out
 
 
 def drop(store: Store, scope: str, path: str) -> str:
-    """Undo an untested lesson: put back the production version of the file, or remove it."""
+    """Undo an untested lesson: put back its production version, or remove it."""
     kb = store.kb(scope)
-    latest = kb.pull()
-    prod_commit = kb.version(PRODUCTION)
-    live = kb.pull(prod_commit).files.get(path) if prod_commit else None
-    if latest.files.get(path) == live:
+    latest, prod = kb.pull(), _production(store, scope)
+    if path not in changed(latest, prod):
         return f"{path} is not an untested change in {scope}."
-    kb.push({path: live}, parent=latest.commit)
+    kb.push({path: prod.files.get(path)}, parent=latest.commit)
     return f"Dropped the untested change to {path} in {scope}."
 
 
@@ -68,7 +60,7 @@ def conversations(client, hours: int | None = None, limit: int = 60) -> list[dic
 
 
 def watch_state() -> dict:
-    """When the daytime run last looked, and how many conversations it has seen."""
+    """When the daytime run last looked, and how many conversations with problems it has seen."""
     from .config import HOME
 
     p = HOME / "watch.json"
@@ -77,19 +69,23 @@ def watch_state() -> dict:
 
 
 def connections() -> list[dict]:
-    """What this machine has hooked up: agent plans, the trace store, the chat screen, the schedules."""
+    """What this machine has hooked up: agent plans, the trace store, the chat screen, the runs."""
     import os
     import shutil
+    import time
     from pathlib import Path
 
-    agents = Path.home() / "Library/LaunchAgents"
-    jobs = {p.stem.rsplit(".", 1)[-1] for p in agents.glob("com.knowledge-factory.*.plist")} if agents.exists() else set()
+    from .setup import LABEL
+
+    checked = watch_state()["checked"]
     return [
-        {"name": "Claude Code", "ok": bool(shutil.which("claude")), "detail": "your Claude plan runs the curator"},
+        {"name": "Claude Code", "ok": bool(shutil.which("claude")), "detail": "your Claude plan runs the factory"},
         {"name": "Codex", "ok": bool(shutil.which("codex")), "detail": "your ChatGPT plan, as a second agent"},
         {"name": "LangSmith", "ok": bool(os.environ.get("LANGSMITH_API_KEY")), "detail": "where chats and lessons live"},
         {"name": "raven-1", "ok": bool(os.environ.get("OPENROUTER_API_KEY")) and os.environ.get("KF_RAVEN") != "off",
          "detail": "screens chats so only ones with problems are read"},
-        {"name": "Nightly run", "ok": "nightly" in jobs, "detail": "tests the day's lessons, 03:17"},
-        {"name": "Daytime run", "ok": "watch" in jobs, "detail": "learns from new problems every 15 minutes"},
+        {"name": "Nightly run", "ok": (Path.home() / f"Library/LaunchAgents/{LABEL}.plist").exists(),
+         "detail": "tests the day's lessons"},
+        {"name": "Daytime run", "ok": bool(checked and time.time() - checked < 3600),
+         "detail": "learns from new problems while Gyoza is open"},
     ]

@@ -107,27 +107,28 @@ def test_a_team_correction_becomes_a_tested_workflow_that_only_that_team_loads(l
     assert not (tmp_path / LI / ".claude/skills/fiscal-year").exists()  # sales never loads finance
 
 
-def test_a_correction_reaches_every_agent_the_same_day_marked_untested(ls, monkeypatch, tmp_path):
+def test_a_correction_reaches_the_persons_agents_the_same_day_marked_untested(ls, monkeypatch, tmp_path):
+    from knowledge_factory import views
     from knowledge_factory.loop import watch
 
     chat(ls, "maya", "t-1", FIN)
     chat(ls, "omar", "t-2", FIN)
-    store = Store("acme", ls)
-    assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("2 conversations with new problems")
+    store, mine = Store("acme", ls), f"person:{MAYA}"
+    assert watch(curator(f"{mine}/skills/fiscal-year/SKILL.md"), ORG, store, client=ls, reader=reader).startswith("2 conversations")
     monkeypatch.setenv("KF_UNTESTED", "1")
-    repo = tmp_path / "codex"
+    repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    people.pull_here(ORG, store, OMAR, "codex", repo)  # another person, another agent, a shared repo
+    people.pull_here(ORG, store, MAYA, "codex", repo)  # her agent, in a shared repo
     assert subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, check=True,
-                          text=True).stdout == ""  # nothing of theirs can be committed
-    agents_md = (repo / "AGENTS.override.md").read_text()
-    assert f"{FIN} " in agents_md and "untested" in agents_md and "fiscal-year" in agents_md
+                          text=True).stdout == ""  # nothing of hers can be committed
+    assert "untested" in (repo / "AGENTS.override.md").read_text() and (repo / ".agents/skills/fiscal-year").exists()
+    people.pull_here(ORG, store, OMAR, "codex", tmp_path / "omar")
+    assert not (tmp_path / "omar/.agents/skills/fiscal-year").exists()  # her lesson is hers
     assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("Nothing new")  # no new problem, no spend
-    from knowledge_factory import views
-    lesson = next(x for x in views.lessons(ORG, store, "omar")[1]["lessons"] if "fiscal-year" in x["path"])
+    lesson = next(x for x in views.lessons(ORG, store, "maya") if x["scope"] == mine)["lessons"][0]
     assert lesson["status"] == "untested"
-    views.drop(store, FIN, lesson["path"])  # the person drops it: it is gone for every agent
-    assert not any("fiscal-year" in x["path"] for x in views.lessons(ORG, store, "omar")[1]["lessons"])
+    views.drop(store, mine, lesson["path"])  # she drops it
+    assert people.refresh_all(ORG, store) == 2 and not (repo / ".agents/skills/fiscal-year").exists()
 
 
 def test_private_chats_never_reach_people_who_could_not_see_them(ls):
