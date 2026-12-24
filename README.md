@@ -39,7 +39,7 @@ Your agent does the rest. It asks you for two things: your work email and a Lang
 
 It runs in two loops.
 
-**During the day,** you work with your agents as usual. Every chat is traced to LangSmith, and your agent can flag knowledge that is off or recall what it knows about you.
+**During the day,** you work with your agents as usual. Every chat is traced to LangSmith, and your agent can flag knowledge that is off or recall what it knows about you. With same-day learning on, your own lessons reach your agents within 15 minutes, marked untested until the night tests them.
 
 **Every night,** the factory learns from the day:
 
@@ -93,5 +93,6 @@ A private chat can point at a problem, but shared knowledge has to rest on somet
 
 - [How it works](docs/how-it-works.md): each step, and the LangChain products behind it.
 - [Reference](docs/reference.md): manual setup, the company file, models, settings, tests.
+- [Gyoza app](app/README.md): a small Mac window for your agents, traces and lessons, plus persistent agents that keep working on one goal.
 
 MIT licensed.
