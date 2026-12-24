@@ -28,12 +28,14 @@ PROPOSAL = re.compile(r"^proposals/[a-z0-9][a-z0-9-]*\.json$")
 
 
 def project_of(folder: str | Path) -> str:
-    """The project a folder belongs to: its git repo's folder name, else its own name, as a slug."""
+    """The project a folder belongs to: its git repo's folder name (the main one for a worktree), else
+    its own name, as a slug."""
     if not str(folder):
         return ""
-    top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"],
+    git = subprocess.run(["git", "-C", str(folder), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                          capture_output=True, text=True, check=False).stdout.strip()
-    return re.sub(r"[^a-z0-9]+", "-", Path(top or folder).name.lower()).strip("-")
+    top = Path(git).parent if git.endswith(".git") else Path(folder)  # worktrees share the main repo's name
+    return re.sub(r"[^a-z0-9]+", "-", top.name.lower()).strip("-")
 
 
 def split_path(path: str) -> tuple[str, str]:
