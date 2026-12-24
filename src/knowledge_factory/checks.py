@@ -23,6 +23,7 @@ class Evidence:
     kind: str          # "conversation", "flag" or "source"
     access: str        # who may see it: "org", "team:<name>" or "person:<label>"
     agent: str = ""    # the agent it came from, for a conversation: "<label>-claude-code"
+    project: str = ""  # the project a conversation ran in, which may learn from it
 
 
 def can_read(access: str, label: str, org: Org) -> bool:
@@ -35,7 +36,7 @@ def can_read(access: str, label: str, org: Org) -> bool:
 
 def readers(scope: str, org: Org) -> set[str]:
     scope = org.owner(scope)
-    if scope == "org":
+    if scope == "org" or scope.startswith("project:"):  # anyone may work in a project
         return set(org.teams_of)
     if scope.startswith("team:"):
         return org.members(scope[5:])
@@ -49,6 +50,8 @@ def visible(e: Evidence, scope: str, org: Org) -> bool:
         return e.access == "org"
     if scope.startswith("team:"):
         return e.access in ("org", scope)
+    if scope.startswith("project:"):  # a conversation in the project is shared with the project
+        return e.access == "org" or e.project == scope[8:]
     return can_read(e.access, scope.split(":", 1)[1], org)
 
 
@@ -80,7 +83,8 @@ def allowed_scopes(evidence: list[Evidence], org: Org) -> list[str]:
     people = sorted({e.person for e in evidence if e.person != "unknown"})
     teams = sorted({t for p in people for t in org.teams(p)} | {e.access[5:] for e in evidence if e.access.startswith("team:")})
     agents = sorted({f"agent:{e.agent}" for e in evidence if getattr(e, "agent", "")})
-    candidates = ["org", *[f"team:{t}" for t in teams], *[f"person:{p}" for p in people], *agents]
+    projects = sorted({f"project:{e.project}" for e in evidence if e.project})
+    candidates = ["org", *[f"team:{t}" for t in teams], *projects, *[f"person:{p}" for p in people], *agents]
     return [s for s in candidates if scope_problem(s, evidence, org) is None]
 
 

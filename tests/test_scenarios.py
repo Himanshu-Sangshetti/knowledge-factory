@@ -49,8 +49,8 @@ def ls(monkeypatch, tmp_path):
     return FakeLangSmith()
 
 
-def chat(ls, person, thread, visibility=None, followup="No, our FY runs July to June."):
-    meta = {"thread_id": thread, "user": person, **({"kf_visibility": visibility} if visibility else {})}
+def chat(ls, person, thread, visibility=None, followup="No, our FY runs July to June.", cwd=""):
+    meta = {"thread_id": thread, "user": person, "cwd": cwd, **({"kf_visibility": visibility} if visibility else {})}
     ls.add_run("claude-code", {"messages": [{"role": "user", "content": "What was revenue in FY2024?"}]},
                {"messages": [{"role": "assistant", "content": "Revenue in FY2024 was $477.18."}]}, meta, minutes_ago=30)
     ls.add_run("claude-code", {"messages": [{"role": "user", "content": followup}]},
@@ -131,9 +131,9 @@ def test_a_correction_reaches_the_persons_agents_the_same_day_marked_untested(ls
     assert people.refresh_all(ORG, store) == 2 and not (repo / ".agents/skills/fiscal-year").exists()
 
 
-def test_private_chats_never_reach_people_who_could_not_see_them(ls):
-    chat(ls, "maya", "t-1")  # private to Maya
-    chat(ls, "li", "t-2")
+def test_private_chats_never_reach_people_who_could_not_see_them(ls, tmp_path):
+    chat(ls, "maya", "t-1", cwd="/work/billing-api")  # private to Maya, in one repo
+    chat(ls, "li", "t-2", cwd="/work/billing-api")
     t = tools(ls)
     t["review_signals"].invoke({})
     assert "visible to everyone in team:finance" in write(t, f"{FIN}/goals.md", "- x\n", ["t-1"])
@@ -143,6 +143,12 @@ def test_private_chats_never_reach_people_who_could_not_see_them(ls):
     assert "not shown to you" in write(t, f"person:{MAYA}/goals.md", "- y\n", ["t-9"])
     assert "Facts and preferences go to memory" in write(t, f"person:{MAYA}/memory.md", "- y\n", ["t-1"])
     assert "A single fact is not a domain" in write(t, f"person:{MAYA}/domain/fy.md", "- FY is Jul-Jun.\n", ["t-1"])
+    assert "can back: project:billing-api" in write(t, "project:web/goals.md", "- x\n", ["t-1", "t-2"])
+    assert write(t, "project:billing-api/goals.md", "- Ship v2.\n", ["t-1", "t-2"]).startswith("Saved")
+    store = Store("acme", ls)
+    people.approve(ORG, store, LI, "project:billing-api")
+    people.pull_here(ORG, store, LI, "claude-code", tmp_path / "billing-api")
+    assert "Ship v2." in (tmp_path / "billing-api/CLAUDE.md").read_text()
 
 
 def test_a_change_is_kept_only_when_the_test_shows_it_helps(ls, monkeypatch):

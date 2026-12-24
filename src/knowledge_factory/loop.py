@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 
 from . import checks, replay, sync, traces
-from .config import Org, settings
+from .config import Org, settings, synced_projects
 from .hub import PENDING, PRODUCTION, REVIEW, STAGING, Snapshot, Store
 
 
@@ -88,9 +88,10 @@ def offer(store: Store, org: Org, scope: str, snap: Snapshot) -> list[str]:
 
 
 def levels(org: Org) -> list[str]:
-    """Every memory level: the company, each team, each person, each listed agent."""
+    """Every memory level: the company, each team, each synced project, each person, each listed agent."""
     teams = sorted({t for ts in org.teams_of.values() for t in ts})
-    return ["org", *[f"team:{t}" for t in teams], *[f"person:{p}" for p in sorted(org.teams_of)],
+    return ["org", *[f"team:{t}" for t in teams], *[f"project:{p}" for p in synced_projects()],
+            *[f"person:{p}" for p in sorted(org.teams_of)],
             *[f"agent:{a}" for a in sorted(org.agents)]]
 
 

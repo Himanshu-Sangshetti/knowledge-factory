@@ -12,8 +12,8 @@ import json
 import os
 from pathlib import Path
 
-from .config import Org, agent_name, label_scope
-from .hub import FILE, PENDING, PRODUCTION, REVIEW, SCOPE, Snapshot, Store
+from .config import Org, agent_name, label_scope, synced_projects
+from .hub import FILE, PENDING, PRODUCTION, REVIEW, SCOPE, Snapshot, Store, project_of
 
 LOCAL_SKILLS = (".claude/skills", ".agents/skills", ".opencode/skills")
 AGENT_TARGET = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}
@@ -47,13 +47,13 @@ def live(store: Store, scopes: list[str]) -> tuple[dict[str, Snapshot], set[str]
     return snaps, untested
 
 
-def my_scopes(org: Org, who: str, agent: str = "") -> list[str]:
-    return org.scopes_of(who, agent)
+def my_scopes(org: Org, who: str, agent: str = "", folder: Path | None = None) -> list[str]:
+    return org.scopes_of(who, agent, project_of(folder) if folder else "")
 
 
-def what_you_know(org: Org, store: Store, who: str, agent: str = "") -> str:
+def what_you_know(org: Org, store: Store, who: str, agent: str = "", folder: Path | None = None) -> str:
     out = []
-    for scope in my_scopes(org, who, agent):
+    for scope in my_scopes(org, who, agent, folder):
         files = sorted(p for p in _production(store, scope).files if not p.startswith("proposals/"))
         from .memory import lines
 
@@ -110,7 +110,8 @@ def share(org: Org, store: Store, who: str, name: str, to: str, agent: str = "",
 
 
 def pending(org: Org, store: Store, who: str) -> str:
-    scopes = ["org", *[f"team:{t}" for t in org.teams(who)], f"person:{who}", *[f"agent:{a}" for a in org.agents]]
+    scopes = ["org", *[f"team:{t}" for t in org.teams(who)], *[f"project:{p}" for p in synced_projects()],
+              f"person:{who}", *[f"agent:{a}" for a in org.agents]]
     out = []
     for scope in scopes:
         if who not in org.approvers(scope):
@@ -171,7 +172,7 @@ def pull_here(org: Org, store: Store, who: str, agent: str, folder: Path) -> str
     from .sync import sync
 
     target = AGENT_TARGET.get(agent, "agents")
-    scopes = my_scopes(org, who, agent)
+    scopes = my_scopes(org, who, agent, folder)
     snaps, untested = live(store, scopes)
     out = sync(snaps, target, folder, {s: store.mem(s).load() for s in scopes}, untested)
     folders = json.loads((HOME / "synced.json").read_text()) if (HOME / "synced.json").exists() else {}

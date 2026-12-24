@@ -1,11 +1,13 @@
-"""Where knowledge is stored: one Context Hub repo per scope (org, team, person, agent). Every write
+"""Where knowledge is stored: one Context Hub repo per scope (org, team, project, person, agent). Every write
 is a new version; `production` is what agents load and `staging` waits for approval.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 from langsmith.schemas import FileEntry
 from langsmith.utils import (
@@ -16,13 +18,24 @@ from langsmith.utils import (
 
 PRODUCTION = "production"
 STAGING = "staging"
-SCOPE = re.compile(r"^(org|team:[a-z0-9][a-z0-9-]*|person:p-[0-9a-f]{6,}|agent:[a-z0-9][a-z0-9-]*)$")
+SCOPE = re.compile(r"^(org|team:[a-z0-9][a-z0-9-]*|project:[a-z0-9][a-z0-9-]*|person:p-[0-9a-f]{6,}|agent:[a-z0-9][a-z0-9-]*)$")
 FILE = re.compile(r"^(goals\.md|domain/[a-z0-9][a-z0-9-]*\.md|"
                   r"skills/[a-z0-9][a-z0-9-]*/(SKILL\.md|[a-z0-9_-]+\.(py|sh|sql|md|txt|json)))$")
 
 PENDING = "proposals/replay-test.json"   # a costly test waiting for a person's OK
 REVIEW = "proposals/needs-review.json"   # a change the test could not judge, waiting for a person
 PROPOSAL = re.compile(r"^proposals/[a-z0-9][a-z0-9-]*\.json$")
+
+
+def project_of(folder: str | Path) -> str:
+    """The project a folder belongs to: its git repo's folder name (the main one for a worktree), else
+    its own name, as a slug."""
+    if not str(folder):
+        return ""
+    git = subprocess.run(["git", "-C", str(folder), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                         capture_output=True, text=True, check=False).stdout.strip()
+    top = Path(git).parent if git.endswith(".git") else Path(folder)  # worktrees share the main repo's name
+    return re.sub(r"[^a-z0-9]+", "-", top.name.lower()).strip("-")
 
 
 def split_path(path: str) -> tuple[str, str]:

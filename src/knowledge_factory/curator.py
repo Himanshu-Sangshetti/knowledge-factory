@@ -104,7 +104,8 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
 
     def conversation_evidence(conv: dict) -> checks.Evidence:
         agent = agent_name(conv["person"], conv["agent"]) if conv["person"] != "unknown" else ""
-        return checks.Evidence(conv["thread"], conv["person"], "conversation", conv["access"], agent)
+        return checks.Evidence(conv["thread"], conv["person"], "conversation", conv["access"], agent,
+                               conv.get("project", ""))
 
     @tool
     def review_signals(page: int = 1) -> str:
@@ -176,8 +177,9 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
     @tool
     def list_knowledge() -> str:
         """Every scope's knowledge files (latest version) and the proposals waiting for evidence.
-        Scopes: org, team:<name>, person:<label>, agent:<name>."""
+        Scopes: org, team:<name>, project:<repo>, person:<label>, agent:<name>."""
         scopes = ["org", *[f"team:{t}" for t in sorted({t for ts in org.teams_of.values() for t in ts})],
+                  *sorted({f"project:{e.project}" for e in state["seen"].values() if e.project}),
                   *sorted({f"person:{e.person}" for e in state["seen"].values() if e.person != "unknown"}),
                   *sorted({f"agent:{e.agent}" for e in state["seen"].values() if e.agent}),
                   *[f"agent:{a}" for a in sorted(org.agents)]]
@@ -279,7 +281,7 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
         problem = ""
         if not valid(path):
             problem = ("Refused: write <scope>/skills/<name>/SKILL.md, <scope>/skills/<name>/<file>.py|sh|sql, "
-                       "<scope>/domain/<topic>.md or <scope>/goals.md, with scope org, team:<name> or person:<label>. "
+                       "<scope>/domain/<topic>.md or <scope>/goals.md, with scope org, team:<name>, project:<repo> or person:<label>. "
                        "Facts and preferences go to memory with remember.")
         elif path.endswith("/SKILL.md") and not has_skill_header(content):
             problem = ("Refused: a skill needs a header with name: and description: between --- lines. "
