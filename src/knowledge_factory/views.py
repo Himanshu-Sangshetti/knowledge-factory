@@ -68,6 +68,39 @@ def watch_state() -> dict:
             "checked": p.stat().st_mtime if p.exists() else None}
 
 
+TRACER_LOGS = (".claude/state/langsmith_plugins_base/tracer.log", ".codex/langsmith_plugins_base/tracer.log")
+
+
+def tracing_problem(hours: float = 6) -> str:
+    """Why chats are not reaching LangSmith right now, read from the tracing plugins' own logs; '' when
+    nothing was dropped lately. A key on file does not mean uploads land: a full plan drops every run."""
+    from datetime import UTC, datetime, timedelta
+    from pathlib import Path
+
+    since, why = datetime.now(UTC) - timedelta(hours=hours), ""
+    for rel in TRACER_LOGS:
+        log = Path.home() / rel
+        if not log.is_file():
+            continue
+        with log.open("rb") as f:
+            f.seek(max(0, log.stat().st_size - 200_000))
+            lines = f.read().decode(errors="replace").splitlines()
+        for line in reversed(lines):
+            if " DROPPED run " not in line:
+                continue
+            try:
+                when = datetime.fromisoformat(line.split(" ", 1)[0].replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if when < since:
+                break
+            limit = "usage limit" in line or any("usage limit" in ln for ln in lines[-400:])
+            why = ("your LangSmith plan's monthly trace limit is used up, so new chats are not saved"
+                   if limit else "new chats are failing to upload, so the factory cannot read them")
+            break
+    return why
+
+
 def connections() -> list[dict]:
     """What this machine has hooked up: agent plans, the trace store, the chat screen, the runs."""
     import os
@@ -77,11 +110,12 @@ def connections() -> list[dict]:
 
     from .setup import LABEL
 
-    checked = watch_state()["checked"]
+    checked, problem = watch_state()["checked"], tracing_problem()
     return [
         {"name": "Claude Code", "ok": bool(shutil.which("claude")), "detail": "your Claude plan runs the factory"},
         {"name": "Codex", "ok": bool(shutil.which("codex")), "detail": "your ChatGPT plan, as a second agent"},
-        {"name": "LangSmith", "ok": bool(os.environ.get("LANGSMITH_API_KEY")), "detail": "where chats and lessons live"},
+        {"name": "LangSmith", "ok": bool(os.environ.get("LANGSMITH_API_KEY")) and not problem,
+         "detail": problem or "where chats and lessons live"},
         {"name": "raven-1", "ok": bool(os.environ.get("OPENROUTER_API_KEY")) and os.environ.get("KF_RAVEN") != "off",
          "detail": "screens chats so only ones with problems are read"},
         {"name": "Nightly run", "ok": (Path.home() / f"Library/LaunchAgents/{LABEL}.plist").exists(),
