@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import re
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 
 from . import checks, replay, sync, traces
@@ -198,6 +199,17 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
     return rep
 
 
+@contextmanager
+def _env(**values):
+    before = {k: os.environ.get(k) for k in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for k, v in before.items():
+            os.environ.pop(k) if v is None else os.environ.update({k: v})
+
+
 def _reader(model, usage):
     """The chat reader: KF_READER_MODEL when set, else the run's model, caching what it read."""
     from .config import HOME
@@ -228,13 +240,10 @@ def watch(model, org: Org, store: Store, client=None, reader=None, hours: int | 
     reply = ""
     if new:
         spent = lambda: sum(u.get("total_tokens", 0) for u in usage.usage_metadata.values())
-        before = os.environ.get("KF_REVIEW_HOURS")
-        os.environ["KF_REVIEW_HOURS"] = str(hours)  # the curator, here or in the person's agent, sees the same window
-        try:
+        # the curator, here or in the person's agent, sees the same window and only the new chats
+        with _env(KF_REVIEW_HOURS=str(hours), KF_ONLY_THREADS=",".join(new)):
             reply, _ = asyncio.run(review(model, org=org, store=store, client=client, callbacks=[usage],
                                           stop=lambda: spent() > cfg.watch_budget, reader=reader))
-        finally:
-            os.environ.pop("KF_REVIEW_HOURS") if before is None else os.environ.update(KF_REVIEW_HOURS=before)
     HOME.mkdir(parents=True, exist_ok=True)
     seen_path.write_text(json.dumps({**seen, **now}))  # also records when it last looked
     if not new:
