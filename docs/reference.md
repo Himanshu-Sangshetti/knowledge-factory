@@ -7,7 +7,7 @@ Most people let their agent do this from [SETUP.md](../SETUP.md). By hand:
 You need Python 3.12 or newer, a LangSmith account (the free plan works) and its API key.
 
 ```bash
-git clone https://github.com/Himanshu-Sangshetti/knowledge-factory && cd knowledge-factory
+git clone https://github.com/gyozahq/knowledge-factory && cd knowledge-factory
 uv sync
 uv run kf setup
 ```

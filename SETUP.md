@@ -10,7 +10,7 @@ Run `python3 --version` (3.12 or newer is needed) and `uv --version`. If uv is m
 ## 2. Get the code
 
 ```bash
-git clone https://github.com/Himanshu-Sangshetti/knowledge-factory ~/knowledge-factory
+git clone https://github.com/gyozahq/knowledge-factory ~/knowledge-factory
 cd ~/knowledge-factory && uv sync
 ```
 
