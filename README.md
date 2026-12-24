@@ -25,7 +25,7 @@
 Paste this into Claude Code, Codex or OpenCode:
 
 ```
-Set up the knowledge factory for me. Clone https://github.com/Himanshu-Sangshetti/knowledge-factory and follow SETUP.md in it.
+Set up the knowledge factory for me. Clone https://github.com/gyozahq/knowledge-factory and follow SETUP.md in it.
 ```
 
 Your agent does the rest. It asks you for two things: your work email and a LangSmith API key (the free plan works).
