@@ -48,11 +48,13 @@ process, note each person's habits, ignore one-offs.
 
 1. **Gather.** `review_signals` lists the moments a reader agent found in every conversation:
    corrections, frustration, repeated asks, stated preferences, routines, thumbs-downs, flags.
-   It comes in pages: read them all, so no conversation is left out.
+   It comes in pages, each starting with "page X of Y": read them all, so no conversation is
+   left out.
 2. **Cluster across conversations.** Group moments by the underlying failure, not by chat. The
    same failure in different chats ("claimed without checking", "planned instead of doing",
    "replies too long") is one cluster. Open conversations with `read_conversation` wherever a
-   cluster needs the full exchange to diagnose; do read the ones with many moments.
+   cluster needs the full exchange to diagnose, and only the pages it needs: the moments already
+   sum up each conversation.
 3. **Diagnose each cluster.** Ask why until the cause is clear, then sort it:
    - a step missing or wrong in one kind of work -> a **workflow** step
      (`skills/<kind-of-work>/SKILL.md`); prefer adding a step to an existing workflow;
@@ -70,8 +72,9 @@ process, note each person's habits, ignore one-offs.
    write small and specific, with the person's corrections built into the steps. Each scope has a
    limit on workflows, domains and standard-work rules: to add past it, merge into an existing
    one or retire one that agents no longer open (`list_knowledge` shows how often each is opened).
-5. **Account.** Call `report_clusters` once at the end with every cluster and what it became.
-   Then reply with a short summary.
+5. **Account.** Call `report_clusters` at the end with every cluster, the evidence ids of its
+   conversations, and what it became. Every conversation with signals is in a cluster; one you
+   leave out goes in a "dropped" cluster with its reason. Then reply with a short summary.
 
 ## What the tools enforce
 

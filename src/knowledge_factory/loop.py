@@ -16,6 +16,12 @@ from .config import Org, settings, synced_projects
 from .hub import PENDING, PRODUCTION, REVIEW, STAGING, Snapshot, Store
 
 
+def chats(cluster: dict) -> int:
+    """How many conversations a cluster covers: a list of ids, or a count."""
+    v = cluster.get("conversations")
+    return len(v) if isinstance(v, list) else v
+
+
 @dataclass
 class Report:
     reply: str = ""
@@ -32,7 +38,7 @@ class Report:
         lines = [self.reply.strip(), ""]
         if self.clusters:
             lines.append("Clusters:")
-            lines += [f"- {c.get('cluster')} ({c.get('moments')} moments, {c.get('conversations')} chats) -> "
+            lines += [f"- {c.get('cluster')} ({c.get('moments')} moments, {chats(c)} chats) -> "
                       f"{c.get('became')}: {c.get('why')}" for c in self.clusters]
             lines.append("")
         lines += [f"{scope}: {r.line()}" for scope, r in self.results.items()] or ([] if self.waiting else ["No knowledge changed."])
@@ -115,7 +121,7 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
         judge=None, reader=None, dream_model=None) -> Report:
     from langchain_core.callbacks import UsageMetadataCallbackHandler
 
-    from .curator import review
+    from .curator import account, review
 
     cfg = settings()
     usage = UsageMetadataCallbackHandler()  # curator (and reader, in-process)
@@ -137,7 +143,7 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
                                       callbacks=[usage], stop=lambda: spent() > budget, reader=reader))
     other["curator"] = state.get("tokens", 0)
     other["reader"] = state.get("reader_tokens", 0)
-    rep = Report(reply=reply, tokens_read=read, clusters=state.get("clusters", []))
+    rep = Report(reply=reply, tokens_read=read, clusters=account(state))
     convs = list(state["convs"].values())
     if answer is None:
         from .subscription import Plan
