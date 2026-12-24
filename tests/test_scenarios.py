@@ -115,8 +115,12 @@ def test_a_correction_reaches_every_agent_the_same_day_marked_untested(ls, monke
     store = Store("acme", ls)
     assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("2 conversations with new problems")
     monkeypatch.setenv("KF_UNTESTED", "1")
-    people.pull_here(ORG, store, OMAR, "codex", tmp_path / "codex")  # another person, another agent
-    agents_md = (tmp_path / "codex/AGENTS.md").read_text()
+    repo = tmp_path / "codex"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    people.pull_here(ORG, store, OMAR, "codex", repo)  # another person, another agent, a shared repo
+    assert subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, check=True,
+                          text=True).stdout == ""  # nothing of theirs can be committed
+    agents_md = (repo / "AGENTS.override.md").read_text()
     assert f"{FIN} " in agents_md and "untested" in agents_md and "fiscal-year" in agents_md
     assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("Nothing new")  # no new problem, no spend
     from knowledge_factory import views

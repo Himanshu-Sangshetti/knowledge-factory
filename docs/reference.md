@@ -64,6 +64,8 @@ uv run python scripts/sync_factory.py && cd factory && uv run mda deploy
 
 `KF_MODEL` picks the curator's model. `claude-code`, `codex` or `cursor` (add `:<model>`, for example `claude-code:sonnet`) runs everything on that agent's plan with no API key; setup picks the one you have. Codex runs without your plugins. Cursor has no way to skip plugins, so a Cursor plugin that adds text to every reply will also add it to the factory's answers. Any LangChain model string works too, for example `anthropic:claude-sonnet-5-5` or `ollama:qwen3:8b`. `KF_READER_MODEL` and `KF_DREAM_MODEL` can pick cheaper models for those steps.
 
+Inside a git repo, `kf sync` writes to files git never commits: `CLAUDE.local.md` or `AGENTS.override.md`, and lists them with the skills in the repo's local ignore file. A person's knowledge stays theirs.
+
 `kf watch` is the daytime run: schedule it every 15 minutes. It learns from chats with new problems right away and does nothing, at no cost, when there are none. Lessons it writes stay untested until `kf run` tests them at night.
 
 A run never spends more than `KF_TOKEN_BUDGET`, or more than `KF_TOKEN_SHARE` of the tokens in the chats it learned from. Reading a chat in full costs the most, and it happens once per message. `kf run` prints the tokens for each step: reader, curator, replay, judge, dreaming.

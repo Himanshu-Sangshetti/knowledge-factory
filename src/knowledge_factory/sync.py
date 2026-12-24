@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 from .hub import Snapshot
@@ -16,6 +17,8 @@ END = "<!-- knowledge-factory:end -->"
 MANIFEST = ".knowledge-factory.json"
 TARGETS = {"claude": ("CLAUDE.md", ".claude/skills"), "codex": ("AGENTS.md", ".agents/skills"),
            "opencode": ("AGENTS.md", ".agents/skills"), "agents": ("AGENTS.md", ".agents/skills")}
+# Inside a git repo the knowledge goes to files git never commits, so a person's knowledge stays theirs.
+LOCAL = {"CLAUDE.md": "CLAUDE.local.md", "AGENTS.md": "AGENTS.override.md"}
 FLAG_LINE = ("When this knowledge is missing, wrong or unclear for your task, or a person corrects you, "
              "call the `flag_knowledge` tool with the topic and what was wrong. Use `recall` to look up "
              "facts and preferences, and `remember` to save one the person tells you. Do not edit this block.")
@@ -110,7 +113,14 @@ def sync(snaps: dict[str, Snapshot], target: str, root: Path, memories: dict[str
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     instr = root / instr_name
-    instr.write_text(replace_block(instr.read_text() if instr.exists() else "", block(snaps, memories, untested)))
+    exclude = _exclude_file(root)
+    if exclude:  # Codex reads one file per folder, so its local file carries the shared AGENTS.md too
+        shared = instr.read_text() if instr_name == "AGENTS.md" and instr.exists() else ""
+        instr = root / LOCAL[instr_name]
+        base = shared if shared else (instr.read_text() if instr.exists() else "")
+    else:
+        base = instr.read_text() if instr.exists() else ""
+    instr.write_text(replace_block(base, block(snaps, memories, untested)))
 
     man_path = root / MANIFEST
     manifest = json.loads(man_path.read_text()) if man_path.exists() else {}
@@ -131,4 +141,24 @@ def sync(snaps: dict[str, Snapshot], target: str, root: Path, memories: dict[str
         shutil.rmtree(root / skills_dir / name, ignore_errors=True)
     manifest[target] = {"versions": {s: snap.commit for s, snap in snaps.items()}, "skills": sorted(written)}
     man_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    if exclude:
+        _ignore(exclude, root, [instr, man_path, *(root / skills_dir / n for n in written)])
     return {"instructions": str(instr), "skills": sorted(written), "removed": removed}
+
+
+def _exclude_file(root: Path) -> Path | None:
+    """The repo's own local ignore list (never committed), or None outside a git repo."""
+    done = subprocess.run(["git", "-C", str(root), "rev-parse", "--git-path", "info/exclude"],
+                          capture_output=True, text=True, check=False)
+    return (root / done.stdout.strip()).resolve() if done.returncode == 0 else None
+
+
+def _ignore(exclude: Path, root: Path, paths: list[Path]) -> None:
+    top = Path(subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+                              capture_output=True, text=True, check=False).stdout.strip())
+    have = exclude.read_text().splitlines() if exclude.exists() else []
+    new = ["/" + str(p.resolve().relative_to(top.resolve())) for p in paths]
+    new = [n for n in new if n not in have]
+    if new:
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("\n".join([*have, *new]) + "\n")
