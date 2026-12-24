@@ -102,6 +102,8 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
         if "signals" not in state:  # fetch and read once; later pages reuse it
             c = ls_client()
             convs = traces.recent_conversations(c, cfg.trace_projects, hours, reader=reader or default_reader())
+            only = os.environ.get("KF_ONLY_THREADS")  # a daytime run reviews only the chats with something new
+            convs = [v for v in convs if v["thread"] in only.split(",")] if only else convs
             state["signals"] = (convs, traces.flags(c, cfg.flags_project, hours))
         convs, flag_list = state["signals"]
         for conv in convs:

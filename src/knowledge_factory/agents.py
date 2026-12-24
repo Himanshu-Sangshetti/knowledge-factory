@@ -96,6 +96,7 @@ def turn(name: str, lead=_lead, worker=_worker, refresh=None) -> dict:
                       and not p.name.startswith("."))[:3000] or "(empty)"
     system = LEAD.format(n=WORKERS) + ("\n\n" + _instructions(cfg) if cfg.get("template") else "")
     prompt = f"Goal: {cfg['goal']}\n\nWork so far:\n{past}\n\nWorkspace files:\n{files}"
+    (d / "agent.json").write_text(json.dumps({**cfg, "last": time.time()}, indent=2))  # a failed turn waits too
     try:
         plan = _plan_json(lead(cfg["plan"], system, prompt, ws))
     except Exception as e:  # noqa: BLE001 - a failed turn is logged, and the next turn tries again
@@ -119,10 +120,9 @@ def _all() -> list[dict]:
 
 
 def due(now: float | None = None) -> list[str]:
-    """Agents whose next turn is due, judged by their last lead turn and `every` minutes."""
+    """Agents whose next turn is due: `every` minutes after their last turn."""
     now = now or time.time()
-    last = lambda name: max((r["at"] for r in log(name) if r["kind"] == "lead"), default=0)
-    return [c["name"] for c in _all() if now - last(c["name"]) >= c["every"] * 60]
+    return [c["name"] for c in _all() if now - c.get("last", 0) >= c["every"] * 60]
 
 
 def overview() -> list[dict]:
