@@ -234,7 +234,8 @@ def test_chats_are_read_whole_and_only_what_the_person_said_counts(ls):
     assert read("t-9", turns)[0]["wanted"] == "a yes or no first"
     assert "agent called: Bash: ls" in chunks(turns, 0)[0][1] and "Long summary " * 50 in chunks(turns, 0)[0][1]
 
-    from knowledge_factory import raven  # raven-1 screens first: a clean chat costs the reader nothing
+    # raven-1 screens first: a clean chat costs the reader nothing
+    from knowledge_factory import raven
     def ravens(answers):
         reply = type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"answers": answers}})()
         return raven.screen("key", client=type("C", (), {"post": lambda s, *a, **k: reply})())

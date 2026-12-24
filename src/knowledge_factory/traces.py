@@ -237,9 +237,11 @@ def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) 
     hot = sorted((c for c in convs if c["signals"]), key=lambda c: -len(c["signals"]))
     if not hot and not flag_list:
         return f"No signals in {len(convs)} conversations from the last {hours} hours. Nothing to learn."
-    head = [f"{len(convs)} conversations from the last {hours} hours, {len(hot)} with signals, "
-            f"{len(flag_list)} flags, {len({c['person'] for c in convs})} people. "
-            "Open a conversation in full with read_conversation."]
+    head = [
+        (f"{len(convs)} conversations from the last {hours} hours, {len(hot)} with signals, "
+         f"{len(flag_list)} flags, {len({c['person'] for c in convs})} people. "
+         "Open a conversation in full with read_conversation.")
+    ]
     head.append("## Index\n" + "\n".join(
         f"- {c['thread']} ({c['person']}, {c['access']}, {len(c['moments'])} moments, {len(c['lines'])} lines)"
         for c in hot))
