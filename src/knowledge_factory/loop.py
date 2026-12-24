@@ -134,7 +134,7 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
 
     spent = lambda: sum(by_step().values())
     ls = client or store.kb("org").client
-    read = sum(c["tokens"] for c in traces.recent_conversations(ls, cfg.trace_projects, cfg.review_hours))
+    read = sum(c["tokens"] for c in traces.conversations(ls, cfg.trace_projects, cfg.review_hours))
     budget = cfg.token_budget
     if read:  # never spend more than a share of the chats it learns from
         budget = min(budget, int(cfg.token_share * read))
@@ -239,7 +239,7 @@ def watch(model, org: Org, store: Store, client=None, reader=None, hours: int | 
     hours = hours or cfg.watch_hours
     usage = UsageMetadataCallbackHandler()
     reader = reader or _reader(model, usage)
-    convs = traces.recent_conversations(client or store.kb("org").client, cfg.trace_projects, hours, reader=reader)
+    convs = traces.conversations(client or store.kb("org").client, cfg.trace_projects, hours, reader=reader)
     seen_path = HOME / "watch.json"
     seen = json.loads(seen_path.read_text()) if seen_path.exists() else {}
     now = {c["thread"]: len(c["moments"]) for c in convs if c["signals"]}

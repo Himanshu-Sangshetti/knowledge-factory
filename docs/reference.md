@@ -79,6 +79,7 @@ Any of these can go in the `[env]` table of `kf.toml`.
 | `KF_MODEL` | `ollama:qwen3:8b` | the curator's model |
 | `KF_READER_MODEL`, `KF_DREAM_MODEL` | `KF_MODEL` | models for reading chats and for dreaming |
 | `OPENROUTER_API_KEY` | none | raven-1 (LangChain's trajectory model) screens each chat first, so the reader reads only the parts that show a problem. `KF_RAVEN=off` turns it off |
+| `KF_CHAT_SOURCE` | `auto` | where chats are read from: `langsmith`, `local` (this machine's Claude Code and Codex files), or `auto` (LangSmith while chats reach it, else the local files) |
 | `KF_TRACE_PROJECTS` | `claude-code,codex,opencode` | LangSmith projects your agents trace to |
 | `KF_REVIEW_HOURS` | `24` | how far back a run reads |
 | `KF_APPROVAL` | `person` | `person`: proven changes wait for approval; `auto`: they ship |

@@ -54,8 +54,8 @@ def conversations(client, hours: int | None = None, limit: int = 60) -> list[dic
     from .reader import make_reader
 
     hours = hours or settings().review_hours
-    convs = traces.recent_conversations(client, settings().trace_projects, hours,
-                                        reader=make_reader(None, HOME / "moments", screen=None))
+    convs = traces.conversations(client, settings().trace_projects, hours,
+                                 reader=make_reader(None, HOME / "moments", screen=None))
     return [{"thread": c["thread"], "agent": c.get("agent", ""), "person": c["person"],
              "signals": c["signals"], "moments": c["moments"], "lines": c["lines"][:400],
              "size": len(c["lines"])} for c in reversed(convs)][:limit]

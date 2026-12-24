@@ -45,6 +45,8 @@ def ls(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENWIKI_CONFIG_DIR", str(tmp_path / "none"))
     monkeypatch.setattr("knowledge_factory.curator.default_reader", lambda: reader)
     monkeypatch.setattr("knowledge_factory.config.HOME", tmp_path / "home")
+    monkeypatch.setenv("HOME", str(tmp_path))  # never this machine's own chats or tracer logs
+    monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.delenv("KF_PERSON", raising=False)
     return FakeLangSmith()
 
