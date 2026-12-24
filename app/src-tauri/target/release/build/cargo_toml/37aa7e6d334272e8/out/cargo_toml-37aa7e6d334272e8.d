@@ -1,0 +1,10 @@
+/Users/hims/cloudfluently/langchain-knowledge-factory/app/src-tauri/target/release/build/cargo_toml/37aa7e6d334272e8/out/cargo_toml-37aa7e6d334272e8.d: /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/cargo_toml.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/afs.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/error.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/inheritable.rs
+
+/Users/hims/cloudfluently/langchain-knowledge-factory/app/src-tauri/target/release/build/cargo_toml/37aa7e6d334272e8/out/libcargo_toml-37aa7e6d334272e8.rlib: /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/cargo_toml.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/afs.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/error.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/inheritable.rs
+
+/Users/hims/cloudfluently/langchain-knowledge-factory/app/src-tauri/target/release/build/cargo_toml/37aa7e6d334272e8/out/libcargo_toml-37aa7e6d334272e8.rmeta: /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/cargo_toml.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/afs.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/error.rs /Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/inheritable.rs
+
+/Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/cargo_toml.rs:
+/Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/afs.rs:
+/Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/error.rs:
+/Users/hims/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cargo_toml-1.0.1/src/inheritable.rs:

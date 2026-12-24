@@ -87,5 +87,5 @@ def connections() -> list[dict]:
         {"name": "Nightly run", "ok": (Path.home() / f"Library/LaunchAgents/{LABEL}.plist").exists(),
          "detail": "tests the day's lessons"},
         {"name": "Daytime run", "ok": bool(checked and time.time() - checked < 3600),
-         "detail": "learns from new problems while Gyoza is open"},
+         "detail": "learns from new problems during the day"},
     ]
