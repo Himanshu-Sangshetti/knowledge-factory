@@ -9,7 +9,7 @@ import json
 import re
 
 from . import traces
-from .config import Org, pseudonym, settings
+from .config import Org, pseudonym, settings, synced_projects
 from .hub import Store
 from .people import _production, changed
 
@@ -24,9 +24,11 @@ def _about(path: str, content: str) -> str:
 
 
 def lessons(org: Org, store: Store, who: str) -> list[dict]:
-    """Every level this person reads, with each lesson marked production or untested."""
+    """Every level this person reads, with each lesson marked production or untested, plus the
+    projects of the folders synced on this machine."""
     out = []
-    for scope in org.scopes_of(pseudonym(who)):
+    scopes = org.scopes_of(pseudonym(who))
+    for scope in scopes[:-1] + [f"project:{p}" for p in synced_projects()] + scopes[-1:]:
         latest, prod = store.kb(scope).pull(), _production(store, scope)
         new = set(changed(latest, prod))
         items = [{"path": p, "status": "untested" if p in new else "production",

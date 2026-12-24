@@ -15,6 +15,8 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from itertools import islice
 
+from .hub import project_of
+
 SKIP_KINDS = {"eval", "curator"}
 MAX_TEXT = 600
 THREAD_KEYS = ("thread_id", "session_id", "conversation_id")
@@ -210,7 +212,7 @@ def recent_conversations(client, projects: list[str], hours: int = 24, limit: in
             "agent": _meta(rs[0]).get("ls_integration") or getattr(rs[0], "name", "agent"),
             "start": (rs[0].start_time or since).isoformat(timespec="minutes"), "lines": lines,
             "request": users[0] if users else "", "followups": users[1:],
-            "folder": str(_meta(rs[-1]).get("cwd") or ""),
+            "folder": str(_meta(rs[-1]).get("cwd") or ""), "project": project_of(_meta(rs[-1]).get("cwd") or ""),
             "tokens": sum(getattr(r, "total_tokens", 0) or int(_meta(r).get("kf_tokens", 0) or 0) for r in rs)})
     convs.sort(key=lambda c: c["start"])
     return convs
@@ -254,7 +256,8 @@ def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) 
         found = [f"- [{m['turn']}] {m['kind']}: {m['wanted']} (\"{m.get('quote', '')}\")" for m in c["moments"]]
         found += [f"- {s}" for s in c["signals"] if s in ("thumbs-down", "flag")]
         agent = f"agent:{c['person']}-{c['agent']}" if c["person"] != "unknown" else c["agent"]
-        title = f"## {c['thread']} ({c['person']}, {c['access']}, {agent}, {len(c['lines'])} lines)"
+        where = f", project:{c['project']}" if c.get("project") else ""
+        title = f"## {c['thread']} ({c['person']}, {c['access']}, {agent}{where}, {len(c['lines'])} lines)"
         chunk = [title]  # a long conversation spreads over pages instead of filling one
         for line in found:
             if len("\n".join(chunk)) + len(line) > PAGE_CHARS and len(chunk) > 1:

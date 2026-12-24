@@ -33,7 +33,9 @@ search during a conversation. Save it with `remember`, remove it with `forget`. 
 A rule of thumb: if it says how to do a kind of work, it is knowledge. If it says what someone
 likes or what happened, it is memory.
 
-Scopes are `org` (everyone), `team:<name>`, `person:<label>`, and `agent:<name>`. An agent scope
+Scopes are `org` (everyone), `team:<name>`, `project:<repo>`, `person:<label>`, and `agent:<name>`.
+Knowledge that only holds in one repo goes to `project:<repo>`; a conversation shows the project
+it ran in. An agent scope
 is for what only applies to one agent setup, such as a tool quirk in a person's Codex
 (`agent:<label>-codex`); the agent also reads its owner's scopes. Write in the narrowest scope that
 is true: a person's habit in their scope, a team's way of working in the team's, only what holds

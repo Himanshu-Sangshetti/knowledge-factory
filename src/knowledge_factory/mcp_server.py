@@ -5,6 +5,7 @@ recall and remember, see and share knowledge, approve changes, pull the latest i
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
@@ -43,7 +44,7 @@ def build(client=None) -> MCPServer:
         from .memory import lines, render
 
         org, store, who = me()
-        found = [x for scope in org.scopes_of(who, people.agent_kind()) for x in lines(scope, store.mem(scope).load())]
+        found = [x for scope in people.my_scopes(org, who, people.agent_kind(), Path.cwd()) for x in lines(scope, store.mem(scope).load())]
         return render(found[-RECALL_MAX:])
 
     @server.tool(name="remember", description=REMEMBER)
@@ -53,10 +54,10 @@ def build(client=None) -> MCPServer:
         return "Noted. It joins your memory tonight." if nid.startswith("n-") else "Already noted."
 
     @server.tool(name="what_you_know", description="What the knowledge factory holds for this person: "
-                 "workflows, domain topics, goals and memory, by scope (company, teams, them, this agent).")
+                 "workflows, domain topics, goals and memory, by scope (company, teams, this project, them, this agent).")
     def what_you_know() -> str:
         org, store, who = me()
-        return people.what_you_know(org, store, who, people.agent_kind())
+        return people.what_you_know(org, store, who, people.agent_kind(), Path.cwd())
 
     @server.tool(name="share_knowledge", description="Share one of the person's workflows or domain topics, "
                  "by name, with another person (person:<email>), a team they are in (team:<name>), or the "
@@ -92,8 +93,6 @@ def build(client=None) -> MCPServer:
     @server.tool(name="pull_knowledge", description="Write the person's latest live knowledge into this "
                  "folder's agent files (CLAUDE.md or AGENTS.md and the skills folder).")
     def pull_knowledge() -> str:
-        from pathlib import Path
-
         org, store, who = me()
         return people.pull_here(org, store, who, people.agent_kind(), Path.cwd())
 
