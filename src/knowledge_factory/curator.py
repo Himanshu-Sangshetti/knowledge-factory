@@ -23,6 +23,20 @@ STEP_LIMIT = 150
 BUDGET = "The token budget for this review is spent. Stop now and reply with what you changed."
 
 
+def learned(kind: str, scope: str, item: str, evidence: list[str], reason: str = "") -> None:
+    """Keep, on this machine, which conversations each change came from, so an app can show what a
+    chat taught. One JSON line per change in ~/.knowledge-factory/learned.jsonl."""
+    import json
+    import time
+
+    from .config import HOME
+
+    HOME.mkdir(parents=True, exist_ok=True)
+    with (HOME / "learned.jsonl").open("a") as f:
+        f.write(json.dumps({"at": time.time(), "kind": kind, "scope": scope, "item": item,
+                            "evidence": list(evidence), "reason": reason}) + "\n")
+
+
 def curator_instructions() -> str:
     return (PROMPTS / "curator.md").read_text().strip()
 
@@ -234,6 +248,7 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
             return f"Refused: {problem}" + (f" This evidence can back: {', '.join(ok)}." if ok else "")
         if content is None:
             state.setdefault("writes", []).append({"scope": scope, "file": file, "evidence": [e.id for e in found]})
+            learned("deleted", scope, file, [e.id for e in found], reason)
             return f"Deleted {path} ({reason}). Version: {kb.push({file: None}, parent=snap.commit)}"
         limit = checks.over_limit(file, content, {p: c for p, c in snap.files.items() if not p.startswith("proposals/")})
         if limit:
@@ -245,11 +260,13 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
         if not checks.earned(scope, allev, state["checked"]):
             what = checks.support(allev, state["checked"])[1]
             url = kb.push({prop_path: checks.make_proposal(file, content, reason, allev)}, parent=snap.commit)
+            learned("proposed", scope, file, [e.id for e in found], reason)
             return (f"Saved as a proposal ({scope}/{prop_path}), not in the knowledge yet. Support so far: "
                     f"{what}. Shared knowledge needs two of: different people, a flag, a source, a fact "
                     f"check you ran. Version: {url}")
         changes = {file: content, **({prop_path: None} if prop_path in snap.files else {})}
         state.setdefault("writes", []).append({"scope": scope, "file": file, "evidence": [e.id for e in allev]})
+        learned("saved", scope, file, [e.id for e in found], reason)
         return f"Saved {path} ({reason}). Version: {kb.push(changes, parent=snap.commit)}"
 
     @tool
@@ -320,6 +337,8 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
             return problem
         nid = store.mem(scope.strip()).note(clean(text), by="curator", evidence=[e.id for e in found])
         state.setdefault("memory_writes", []).append({"scope": scope.strip(), "id": nid})
+        if nid.startswith("n-"):
+            learned("remembered", scope.strip(), clean(text), [e.id for e in found])
         return f"Noted for {scope}." if nid.startswith("n-") else f"Already noted for {scope}."
 
     @tool
