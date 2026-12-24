@@ -201,3 +201,37 @@ def run(model, org: Org, store: Store, client=None, judge_model=None, answer=Non
     rep.tokens_spent = spent()
     rep.tokens_by = by_step()
     return rep
+
+
+def watch(model, org: Org, store: Store, client=None, reader=None, hours: int | None = None) -> str:
+    """`kf watch`: a short daytime run. When a chat shows a new problem, the curator writes the
+    lesson right away; it stays untested until the nightly run tests it. Nothing new costs nothing."""
+    from langchain_core.callbacks import UsageMetadataCallbackHandler
+
+    from .config import HOME
+    from .curator import review
+    from .models import make_model
+    from .reader import make_reader
+
+    cfg = settings()
+    hours = hours or int(os.environ.get("KF_WATCH_HOURS", "24"))
+    ls = client or store.kb("org").client
+    if reader is None:
+        name = os.environ.get("KF_READER_MODEL")
+        reader = make_reader(make_model(name) if name else model, HOME / "moments")
+    convs = traces.recent_conversations(ls, cfg.trace_projects, hours, reader=reader)
+    seen_path = HOME / "watch.json"
+    seen = json.loads(seen_path.read_text()) if seen_path.exists() else {}
+    now = {c["thread"]: len(c["moments"]) for c in convs if c["signals"]}
+    new = [t for t, n in now.items() if n > seen.get(t, 0)]
+    if not new:
+        return f"Nothing new in {len(convs)} conversations from the last {hours} hours."
+    os.environ["KF_REVIEW_HOURS"] = str(hours)  # the curator, in this process or the agent's, sees the same window
+    os.environ["KF_TOKEN_BUDGET"] = str(cfg.watch_budget)
+    usage = UsageMetadataCallbackHandler()
+    spent = lambda: sum(u.get("total_tokens", 0) for u in usage.usage_metadata.values())
+    reply, _ = asyncio.run(review(model, org=org, store=store, client=client, callbacks=[usage],
+                                  stop=lambda: spent() > cfg.watch_budget, reader=reader))
+    HOME.mkdir(parents=True, exist_ok=True)
+    seen_path.write_text(json.dumps({**seen, **now}))
+    return f"{len(new)} conversations with new problems.\n\n{reply.strip()}"

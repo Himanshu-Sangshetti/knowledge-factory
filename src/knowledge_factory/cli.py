@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from .config import label_scope, load_org, settings
-from .hub import PRODUCTION, STAGING, Snapshot, Store
+from .hub import PRODUCTION, STAGING, Store
 from .traces import pseudonym
 
 
@@ -27,12 +27,12 @@ def cmd_sync(a) -> int:
         return 1
     org = load_org()
     store = _store(org)
-    snaps, memories = {}, {}
-    for scope in org.scopes_of(pseudonym(who)):
-        kb = store.kb(scope)
-        snaps[scope] = kb.pull(PRODUCTION) if kb.version(PRODUCTION) else Snapshot(None, {})
-        memories[scope] = store.mem(scope).load()
-    out = sync(snaps, a.agent, Path(a.dir), memories)
+    from .people import live
+
+    scopes = org.scopes_of(pseudonym(who))
+    snaps, untested = live(store, scopes)
+    memories = {scope: store.mem(scope).load() for scope in scopes}
+    out = sync(snaps, a.agent, Path(a.dir), memories, untested)
     print(f"synced {', '.join(f'{s} {(v.commit or 'none')[:8]}' for s, v in snaps.items())} into "
           f"{out['instructions']}; skills: {', '.join(out['skills']) or 'none'}"
           + (f"; removed: {', '.join(out['removed'])}" if out["removed"] else ""))
@@ -78,6 +78,15 @@ def cmd_run(a) -> int:
     org = load_org()
     rep = run(_model(a.model), org, _store(org), judge_model=_model(a.judge) if a.judge else None)
     print(rep.text())
+    return 0
+
+
+def cmd_watch(a) -> int:
+    from .loop import watch
+
+    _trace_factory()
+    org = load_org()
+    print(watch(_model(a.model), org, _store(org), hours=a.hours))
     return 0
 
 
@@ -188,6 +197,11 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--model", default=None, help="claude-code, codex or cursor (add :<model>), or a provider model (default: KF_MODEL)")
     s.add_argument("--judge", default=None, help="model for the replay judge (default: --model)")
     s.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("watch", help="the daytime run: learn from new problems now, untested until tonight")
+    s.add_argument("--model", default=None, help="as for run (default: KF_MODEL)")
+    s.add_argument("--hours", type=int, default=None, help="how far back to look (default: KF_WATCH_HOURS or 24)")
+    s.set_defaults(fn=cmd_watch)
 
     s = sub.add_parser("approve", help="move a scope's staging version to production")
     s.add_argument("--scope", required=True, help="org, team:<name> or person:<email>")

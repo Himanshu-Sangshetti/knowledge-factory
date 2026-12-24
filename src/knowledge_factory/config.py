@@ -119,6 +119,8 @@ class Settings:
     token_budget: int = field(default_factory=lambda: int(os.environ.get("KF_TOKEN_BUDGET", "200000")))
     token_share: float = field(default_factory=lambda: float(os.environ.get("KF_TOKEN_SHARE", "0.5")))
     ask_over: int = field(default_factory=lambda: int(os.environ.get("KF_REPLAY_ASK_OVER", "300000")))
+    untested: bool = field(default_factory=lambda: os.environ.get("KF_UNTESTED", "0") == "1")
+    watch_budget: int = field(default_factory=lambda: int(os.environ.get("KF_WATCH_BUDGET", "150000")))
 
 
 def settings() -> Settings:

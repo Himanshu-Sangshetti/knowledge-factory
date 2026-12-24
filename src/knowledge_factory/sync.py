@@ -80,10 +80,16 @@ def text(snaps: dict[str, Snapshot], full_skills: bool = False, memories: dict[s
     return "\n\n".join(parts)
 
 
-def block(snaps: dict[str, Snapshot], memories: dict[str, dict] | None = None) -> str:
-    versions = ", ".join(f"{s} {(snap.commit or 'none')[:8]}" for s, snap in snaps.items())
-    return "\n".join([START, f"## Company knowledge ({versions})", "", FLAG_LINE, "",
-                      text(snaps, memories=memories) or "(No knowledge yet.)", END])
+UNTESTED_LINE = ("Knowledge marked untested is new today and not yet proven. Follow it, and call "
+                 "`flag_knowledge` if it is wrong.")
+
+
+def block(snaps: dict[str, Snapshot], memories: dict[str, dict] | None = None, untested: set[str] = frozenset()) -> str:
+    versions = ", ".join(f"{s} {(snap.commit or 'none')[:8]}" + (" untested" if s in untested else "")
+                         for s, snap in snaps.items())
+    head = [START, f"## Company knowledge ({versions})", "", FLAG_LINE, ""]
+    head += [UNTESTED_LINE, ""] if untested else []
+    return "\n".join(head + [text(snaps, memories=memories) or "(No knowledge yet.)", END])
 
 
 def replace_block(text_: str, new_block: str) -> str:
@@ -94,16 +100,17 @@ def replace_block(text_: str, new_block: str) -> str:
     return text_ + sep + new_block + "\n"
 
 
-def sync(snaps: dict[str, Snapshot], target: str, root: Path, memories: dict[str, dict] | None = None) -> dict:
-    """Write `snaps` (scope -> production snapshot, broadest first) into `root` for `target`.
-    `memories` (scope -> items) supplies the standing preferences."""
+def sync(snaps: dict[str, Snapshot], target: str, root: Path, memories: dict[str, dict] | None = None,
+         untested: set[str] = frozenset()) -> dict:
+    """Write `snaps` (scope -> snapshot, broadest first) into `root` for `target`. `memories`
+    (scope -> items) supplies the standing preferences; `untested` scopes are marked as such."""
     if target not in TARGETS:
         raise ValueError(f"target must be one of {sorted(TARGETS)}")
     instr_name, skills_dir = TARGETS[target]
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     instr = root / instr_name
-    instr.write_text(replace_block(instr.read_text() if instr.exists() else "", block(snaps, memories)))
+    instr.write_text(replace_block(instr.read_text() if instr.exists() else "", block(snaps, memories, untested)))
 
     man_path = root / MANIFEST
     manifest = json.loads(man_path.read_text()) if man_path.exists() else {}

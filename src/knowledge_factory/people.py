@@ -24,6 +24,22 @@ def _production(store: Store, scope: str) -> Snapshot:
     return kb.pull(PRODUCTION) if kb.version(PRODUCTION) else Snapshot(None, {})
 
 
+def live(store: Store, scopes: list[str]) -> tuple[dict[str, Snapshot], set[str]]:
+    """What agents load: each scope's production version, or, with KF_UNTESTED=1, its newest
+    version when that is ahead, so a lesson reaches agents the same day. Returns the snapshots
+    and the scopes whose version is not tested yet."""
+    from .config import settings
+
+    snaps, untested = {}, set()
+    for s in scopes:
+        snaps[s] = _production(store, s)
+        if settings().untested:
+            latest = store.kb(s).pull()
+            if latest.commit and latest.commit != snaps[s].commit:
+                snaps[s], _ = latest, untested.add(s)
+    return snaps, untested
+
+
 def my_scopes(org: Org, who: str, agent: str = "") -> list[str]:
     return org.scopes_of(who, agent)
 
@@ -149,8 +165,8 @@ def pull_here(org: Org, store: Store, who: str, agent: str, folder: Path) -> str
 
     target = AGENT_TARGET.get(agent, "agents")
     scopes = my_scopes(org, who, agent)
-    snaps = {s: _production(store, s) for s in scopes}
-    out = sync(snaps, target, folder, {s: store.mem(s).load() for s in scopes})
+    snaps, untested = live(store, scopes)
+    out = sync(snaps, target, folder, {s: store.mem(s).load() for s in scopes}, untested)
     return f"Updated {out['instructions']}; skills: {', '.join(out['skills']) or 'none'}."
 
 

@@ -107,6 +107,20 @@ def test_a_team_correction_becomes_a_tested_workflow_that_only_that_team_loads(l
     assert not (tmp_path / LI / ".claude/skills/fiscal-year").exists()  # sales never loads finance
 
 
+def test_a_correction_reaches_every_agent_the_same_day_marked_untested(ls, monkeypatch, tmp_path):
+    from knowledge_factory.loop import watch
+
+    chat(ls, "maya", "t-1", FIN)
+    chat(ls, "omar", "t-2", FIN)
+    store = Store("acme", ls)
+    assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("2 conversations with new problems")
+    monkeypatch.setenv("KF_UNTESTED", "1")
+    people.pull_here(ORG, store, OMAR, "codex", tmp_path / "codex")  # another person, another agent
+    agents_md = (tmp_path / "codex/AGENTS.md").read_text()
+    assert f"{FIN} " in agents_md and "untested" in agents_md and "fiscal-year" in agents_md
+    assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("Nothing new")  # no new problem, no spend
+
+
 def test_private_chats_never_reach_people_who_could_not_see_them(ls):
     chat(ls, "maya", "t-1")  # private to Maya
     chat(ls, "li", "t-2")
