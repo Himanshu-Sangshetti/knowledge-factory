@@ -19,8 +19,8 @@ def weekly(client, projects: list[str], weeks: int = 4) -> list[dict]:
     from .config import HOME
     from .reader import make_reader
 
-    convs = traces.recent_conversations(client, projects, hours=weeks * 168, limit=5000,
-                                        reader=make_reader(None, HOME / "moments"))
+    convs = traces.conversations(client, projects, hours=weeks * 168, limit=5000,
+                                 reader=make_reader(None, HOME / "moments"))
     factory = os.environ.get("KF_FACTORY_PROJECT", "knowledge-factory")
     since = datetime.now(UTC) - timedelta(weeks=weeks)
     try:

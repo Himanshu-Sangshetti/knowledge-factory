@@ -123,6 +123,7 @@ def load_org(path: str | Path | None = None) -> Org:
 
 @dataclass(frozen=True)
 class Settings:
+    chat_source: str = field(default_factory=lambda: os.environ.get("KF_CHAT_SOURCE", "auto"))
     trace_projects: list[str] = field(
         default_factory=lambda: _list(os.environ.get("KF_TRACE_PROJECTS", "claude-code,codex,opencode")))
     flags_project: str = field(default_factory=lambda: os.environ.get("KF_FLAGS_PROJECT", "knowledge-flags"))

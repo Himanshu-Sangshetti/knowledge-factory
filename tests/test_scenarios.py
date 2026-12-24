@@ -45,6 +45,8 @@ def ls(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENWIKI_CONFIG_DIR", str(tmp_path / "none"))
     monkeypatch.setattr("knowledge_factory.curator.default_reader", lambda: reader)
     monkeypatch.setattr("knowledge_factory.config.HOME", tmp_path / "home")
+    monkeypatch.setenv("HOME", str(tmp_path))  # never this machine's own chats or tracer logs
+    monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.delenv("KF_PERSON", raising=False)
     return FakeLangSmith()
 
@@ -149,6 +151,29 @@ def test_private_chats_never_reach_people_who_could_not_see_them(ls, tmp_path):
     people.approve(ORG, store, LI, "project:billing-api")
     people.pull_here(ORG, store, LI, "claude-code", tmp_path / "billing-api")
     assert "Ship v2." in (tmp_path / "billing-api/CLAUDE.md").read_text()
+
+
+def test_chats_on_disk_still_reach_the_curator_when_langsmith_stops_saving_them(ls, monkeypatch, tmp_path):
+    import json
+    from datetime import UTC, datetime
+
+    monkeypatch.setenv("KF_PERSON", "maya")
+    now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    log = tmp_path / ".claude/state/langsmith_plugins_base/tracer.log"
+    log.parent.mkdir(parents=True)
+    log.write_text(f"{now} DROPPED run 1: usage limit exceeded\n")
+    lines = [("user", "What was revenue in FY2024?"), ("assistant", "It was $477.18."),
+             ("user", "No, our FY runs July to June."), ("assistant", "Sorry, it is $437.58.")]
+    session = tmp_path / ".claude/projects/-work-billing-api/s-local-0001.jsonl"
+    session.parent.mkdir(parents=True)
+    session.write_text("".join(json.dumps({"type": kind, "sessionId": "s-local-0001", "timestamp": now,
+                                           "cwd": "/work/billing-api", "message": {"content": text}}) + "\n"
+                               for kind, text in lines))
+    chat(ls, "maya", "s-local-0001", followup="Thanks")  # LangSmith saved only part of the same chat
+    chat(ls, "omar", "t-2")  # a chat LangSmith still has from someone else
+    page = tools(ls)["review_signals"].invoke({})
+    assert f"s-local-0001 ({MAYA}, person:{MAYA}, 1 moments" in page and "t-2 (" in page
+    assert page.count("s-local-0001 (") == 2  # once in the index, once in full: counted once
 
 
 def test_a_change_is_kept_only_when_the_test_shows_it_helps(ls, monkeypatch):

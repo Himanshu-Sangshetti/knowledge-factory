@@ -179,43 +179,123 @@ def recent_conversations(client, projects: list[str], hours: int = 24, limit: in
         rs.sort(key=lambda r: r.start_time or since)
         rs = _drop_imported_copies(rs)
         who = pseudonym(_person(rs[0]))
-        lines: list[str] = []
-        turns: list[tuple[str, str]] = []
-        scores: list = []
-        flagged = False
+        events: list[tuple[str, object]] = []
         for r in rs:
             users = [m for m in messages_of(r.inputs) if m["role"] == "user" and m["text"].strip()
                      and not m["text"].lstrip().startswith(HARNESS)]
             if users:  # the newest user message is what this trace was about
-                turns.append(("user", users[-1]["text"]))
-                lines.append(f"{who}: {_short(users[-1]['text'])}")
+                events.append(("user", users[-1]["text"]))
             for m in messages_of(r.outputs) or []:
-                for c in m["calls"]:
-                    flagged |= "flag_knowledge" in str(c.get("name"))
-                    lines.append("  " + _call_line(c))
-                    turns.append(("tool", _call_line(c)))
+                events += [("call", c) for c in m["calls"]]
                 if m["role"] == "assistant" and m["text"].strip():
-                    turns.append(("agent", m["text"]))
-                    lines.append(f"agent: {_short(m['text'])}")
-            for fb in feedback.get(str(r.id), []):
-                scores.append(fb.score)
-                lines.append(f"  FEEDBACK {fb.key}={fb.score}:" + (f" {fb.comment}" if fb.comment else ""))
-        lines = list(dict.fromkeys(lines))
-        if not lines:
-            continue
-        moments = reader(tid[:12], turns) if reader else []
-        found = [m["kind"] for m in moments] + ["thumbs-down" for x in scores if x is not None and x <= 0] \
-            + (["flag"] if flagged else [])
-        users = [t for role, t in turns if role == "user"]
-        convs.append({
-            "thread": tid[:12], "person": who, "access": _access(rs[0], who), "signals": found, "moments": moments,
-            "agent": _meta(rs[0]).get("ls_integration") or getattr(rs[0], "name", "agent"),
-            "start": (rs[0].start_time or since).isoformat(timespec="minutes"), "lines": lines,
-            "request": users[0] if users else "", "followups": users[1:],
-            "folder": str(_meta(rs[-1]).get("cwd") or ""), "project": project_of(_meta(rs[-1]).get("cwd") or ""),
-            "tokens": sum(getattr(r, "total_tokens", 0) or int(_meta(r).get("kf_tokens", 0) or 0) for r in rs)})
+                    events.append(("agent", m["text"]))
+            events += [("feedback", fb) for fb in feedback.get(str(r.id), [])]
+        conv = _conversation(
+            tid, who, _access(rs[0], who), _meta(rs[0]).get("ls_integration") or getattr(rs[0], "name", "agent"),
+            rs[0].start_time or since, str(_meta(rs[-1]).get("cwd") or ""),
+            sum(getattr(r, "total_tokens", 0) or int(_meta(r).get("kf_tokens", 0) or 0) for r in rs), events, reader)
+        if conv:
+            convs.append(conv)
     convs.sort(key=lambda c: c["start"])
     return convs
+
+
+def _conversation(tid, who, access, agent, start, cwd, tokens, events, reader) -> dict | None:
+    """One conversation from its events in order: ("user"|"agent", text), ("call", call), ("feedback", fb)."""
+    lines: list[str] = []
+    turns: list[tuple[str, str]] = []
+    scores: list = []
+    flagged = False
+    for kind, x in events:
+        if kind == "user":
+            turns.append(("user", x))
+            lines.append(f"{who}: {_short(x)}")
+        elif kind == "agent":
+            turns.append(("agent", x))
+            lines.append(f"agent: {_short(x)}")
+        elif kind == "call":
+            flagged |= "flag_knowledge" in str(x.get("name"))
+            lines.append("  " + _call_line(x))
+            turns.append(("tool", _call_line(x)))
+        else:
+            scores.append(x.score)
+            lines.append(f"  FEEDBACK {x.key}={x.score}:" + (f" {x.comment}" if x.comment else ""))
+    lines = list(dict.fromkeys(lines))
+    if not lines:
+        return None
+    moments = reader(tid[:12], turns) if reader else []
+    found = [m["kind"] for m in moments] + ["thumbs-down" for x in scores if x is not None and x <= 0] \
+        + (["flag"] if flagged else [])
+    users = [t for role, t in turns if role == "user"]
+    return {
+        "thread": tid[:12], "person": who, "access": access, "signals": found, "moments": moments,
+        "agent": agent, "start": start.isoformat(timespec="minutes"), "lines": lines,
+        "request": users[0] if users else "", "followups": users[1:],
+        "folder": cwd, "project": project_of(cwd), "tokens": tokens}
+
+
+def local_conversations(hours: int = 24, reader=None) -> list[dict]:
+    """Claude Code and Codex chats saved on this machine in the last `hours`, in the same shape as
+    recent_conversations. They belong to this machine's person and are private to them."""
+    from pathlib import Path
+
+    from . import importer
+
+    since = datetime.now(UTC) - timedelta(hours=hours)
+    who = pseudonym(os.environ.get("KF_TRACE_PERSON") or os.environ.get("KF_PERSON") or "unknown")
+    codex = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "sessions"
+    sessions: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for agent, root, read in (("claude-code", Path.home() / ".claude" / "projects", importer.turns),
+                              ("codex", codex, importer.codex_turns)):
+        for path in importer.sessions(hours / 24, root=root, agent="codex" if agent == "codex" else "claude"):
+            for t in read(path):
+                try:
+                    start = datetime.fromisoformat(t["time"].replace("Z", "+00:00"))
+                except (AttributeError, ValueError):
+                    continue
+                t["start"] = start if start.tzinfo else start.replace(tzinfo=UTC)
+                if t["start"] >= since:
+                    sessions[(agent, t["session"])].append(t)
+    convs = []
+    for (agent, tid), items in sessions.items():
+        items.sort(key=lambda t: t["start"])
+        events: list[tuple[str, object]] = []
+        for t in items:
+            if not t["request"].lstrip().startswith(HARNESS):
+                events.append(("user", t["request"]))
+            events += [("call", c) for c in t["calls"]] + [("agent", x) for x in t["replies"]]
+        conv = _conversation(tid, who, f"person:{who}", agent, items[0]["start"], items[-1]["cwd"],
+                             sum(t["tokens"] for t in items), events, reader)
+        if conv:
+            convs.append(conv)
+    convs.sort(key=lambda c: c["start"])
+    return convs
+
+
+def conversations(client, projects: list[str], hours: int = 24, limit: int = 300, reader=None) -> list[dict]:
+    """Recent conversations from the source KF_CHAT_SOURCE picks. `langsmith` reads traces only;
+    `local` reads this machine's chat files; `auto` reads LangSmith while chats are reaching it, and
+    otherwise this machine's files plus any other chats LangSmith has. A thread is counted once."""
+    from .config import settings
+    from .views import tracing_problem
+
+    source = settings().chat_source
+    if source == "langsmith" or (source == "auto" and client is not None and not tracing_problem()):
+        try:
+            return recent_conversations(client, projects, hours, limit, reader)
+        except Exception:  # noqa: BLE001 - LangSmith unreachable: fall back to the local files
+            if source == "langsmith":
+                raise
+    local = local_conversations(hours, reader)
+    if source == "local" or client is None:
+        return local
+    mine = {c["thread"] for c in local}
+    skip = (lambda tid, turns: [] if tid in mine else reader(tid, turns)) if reader else None
+    try:
+        remote = [c for c in recent_conversations(client, projects, hours, limit, skip) if c["thread"] not in mine]
+    except Exception:  # noqa: BLE001
+        remote = []
+    return sorted(remote + local, key=lambda c: c["start"])
 
 
 def flags(client, project: str, hours: int = 24, limit: int = 300) -> list[dict]:
