@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 
 URL = "https://openrouter.ai/api/v1/decisions"
-THRESHOLD = float(os.environ.get("KF_RAVEN_THRESHOLD", "0.3"))
+THRESHOLD = float(os.environ.get("KF_RAVEN_THRESHOLD", "0.1"))
 QUESTIONS = {
     "correction": "Did the person correct the agent: say that what it did or said was wrong?",
     "frustration": "Did the person show frustration with the agent's work (swearing, sarcasm, "
