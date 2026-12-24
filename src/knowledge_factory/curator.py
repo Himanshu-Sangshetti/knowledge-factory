@@ -93,21 +93,24 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
         return checks.Evidence(conv["thread"], conv["person"], "conversation", conv["access"], agent)
 
     @tool
-    def review_signals() -> str:
+    def review_signals(page: int = 1) -> str:
         """The recent conversations that show a problem (a correction, frustration, a repeated
         request, a thumbs-down, a flag), strongest first, plus every flag agents raised.
-        Conversations without signals are counted, not shown. Each has an evidence id."""
+        Conversations without signals are counted, not shown. Each has an evidence id.
+        Page 1 indexes every conversation; read every page before clustering."""
         hours = cfg.review_hours
-        c = ls_client()
-        convs = traces.recent_conversations(c, cfg.trace_projects, hours, reader=reader or default_reader())
-        flag_list = traces.flags(c, cfg.flags_project, hours)
+        if "signals" not in state:  # fetch and read once; later pages reuse it
+            c = ls_client()
+            convs = traces.recent_conversations(c, cfg.trace_projects, hours, reader=reader or default_reader())
+            state["signals"] = (convs, traces.flags(c, cfg.flags_project, hours))
+        convs, flag_list = state["signals"]
         for conv in convs:
             state["convs"][conv["thread"]] = conv
             if conv["signals"]:
                 state["seen"][conv["thread"]] = conversation_evidence(conv)
         for f in flag_list:
             state["seen"][f["id"]] = checks.Evidence(f["id"], f["person"], "flag", f["access"])
-        return traces.render(convs, flag_list, hours)
+        return traces.render(convs, flag_list, hours, page)
 
     @tool
     def read_conversation(evidence_id: str, page: int = 1) -> str:

@@ -60,10 +60,15 @@ def parse(text: str) -> list[dict]:
     return [i for i in items if isinstance(i, dict) and i.get("kind") in KINDS and isinstance(i.get("turn"), int)]
 
 
-def make_reader(model, cache: Path | None = None):
+def make_reader(model, cache: Path | None = None, screen="auto"):
     """A reader for `traces.recent_conversations`: (thread, turns) -> moments. With no model it
-    only returns what earlier runs found."""
+    only returns what earlier runs found. `screen` (raven.screen) picks the parts worth reading;
+    "auto" uses raven-1 when OPENROUTER_API_KEY is set."""
     from langchain_core.messages import HumanMessage, SystemMessage
+
+    if screen == "auto":
+        from .raven import screen as raven_screen
+        screen = raven_screen()
 
     def read(thread: str, turns: list[tuple[str, str]]) -> list[dict]:
         saved = {"read": 0, "moments": []}
@@ -73,7 +78,12 @@ def make_reader(model, cache: Path | None = None):
         total = len(blocks(turns))
         if model is not None and total > saved["read"]:
             found = []
-            for first, text in chunks(turns, saved["read"]):
+            parts = chunks(turns, saved["read"])
+            hit = screen(turns, saved["read"]) if screen else None
+            if hit is not None:  # keep only the parts holding a message raven-1 pointed at
+                ends = [f for f, _ in parts[1:]] + [total]
+                parts = [(f, t) for (f, t), end in zip(parts, ends) if any(f <= n < end for n in hit)]
+            for first, text in parts:
                 note = f"\n\nNote only moments from message [{first}] on." if first else ""
                 reply = model.invoke([SystemMessage(PROMPT), HumanMessage(text + note)])
                 found += [m for m in parse(str(reply.content)) if m["turn"] >= first]

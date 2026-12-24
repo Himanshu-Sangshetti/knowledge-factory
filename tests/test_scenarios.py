@@ -234,6 +234,15 @@ def test_chats_are_read_whole_and_only_what_the_person_said_counts(ls):
     assert read("t-9", turns)[0]["wanted"] == "a yes or no first"
     assert "agent called: Bash: ls" in chunks(turns, 0)[0][1] and "Long summary " * 50 in chunks(turns, 0)[0][1]
 
+    # raven-1 screens first: a clean chat costs the reader nothing
+    from knowledge_factory import raven
+    def ravens(answers):
+        reply = type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"answers": answers}})()
+        return raven.screen("key", client=type("C", (), {"post": lambda s, *a, **k: reply})())
+    assert make_reader(FakeListChatModel(responses=[]), screen=ravens({"correction": {"type": "noul", "noul": 0.02}}))("t-10", turns) == []
+    hit = {"type": "noul", "noul": 0.9, "evidence": [{"text": "done or not?", "sources": [{"message": 3}]}]}
+    assert ravens({"frustration": hit})(turns, 0) == {1}
+
     case = replay.cases_from([{"thread": "t", "person": MAYA, "signals": ["correction"], "folder": "/w",
                                "request": "Explain it", "followups": ["Show the code", "No, file and line"],
                                "lines": [f"{MAYA}: Explain it", "agent: It plans.", f"{MAYA}: Show the code",

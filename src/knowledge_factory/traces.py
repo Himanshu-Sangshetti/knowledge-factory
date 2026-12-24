@@ -228,24 +228,47 @@ def flags(client, project: str, hours: int = 24, limit: int = 300) -> list[dict]
     return out
 
 
-def render(convs: list[dict], flag_list: list[dict], hours: int) -> str:
-    """Only conversations with signals, strongest first; the rest are counted, not shown."""
+PAGE_CHARS = 15000  # agents cut long tool results, so every page stays well under their limits
+
+
+def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) -> str:
+    """Only conversations with signals, strongest first; the rest are counted, not shown.
+    Page 1 starts with a short index of every conversation and the flags; moments follow in pages."""
     hot = sorted((c for c in convs if c["signals"]), key=lambda c: -len(c["signals"]))
     if not hot and not flag_list:
         return f"No signals in {len(convs)} conversations from the last {hours} hours. Nothing to learn."
-    parts = [
+    head = [
         (f"{len(convs)} conversations from the last {hours} hours, {len(hot)} with signals, "
          f"{len(flag_list)} flags, {len({c['person'] for c in convs})} people. "
          "Open a conversation in full with read_conversation.")
     ]
+    head.append("## Index\n" + "\n".join(
+        f"- {c['thread']} ({c['person']}, {c['access']}, {len(c['moments'])} moments, {len(c['lines'])} lines)"
+        for c in hot))
+    if flag_list:
+        head.append("## Flags agents raised\n" + "\n".join(
+            f"- {f['id']} ({f['person']}, {f['access']}) [{f.get('topic', '?')}] {f.get('problem', '')}"
+            + (f" Suggested: {f['suggestion']}" if f.get("suggestion") else "") for f in flag_list))
+    blocks = []
     for c in hot:
         found = [f"- [{m['turn']}] {m['kind']}: {m['wanted']} (\"{m.get('quote', '')}\")" for m in c["moments"]]
         found += [f"- {s}" for s in c["signals"] if s in ("thumbs-down", "flag")]
         agent = f"agent:{c['person']}-{c['agent']}" if c["person"] != "unknown" else c["agent"]
-        parts.append(f"## {c['thread']} ({c['person']}, {c['access']}, {agent}, "
-                     f"{len(c['lines'])} lines)\n" + "\n".join(found))
-    if flag_list:
-        parts.append("## Flags agents raised\n" + "\n".join(
-            f"- {f['id']} ({f['person']}, {f['access']}) [{f.get('topic', '?')}] {f.get('problem', '')}"
-            + (f" Suggested: {f['suggestion']}" if f.get("suggestion") else "") for f in flag_list))
-    return "\n\n".join(parts)
+        title = f"## {c['thread']} ({c['person']}, {c['access']}, {agent}, {len(c['lines'])} lines)"
+        chunk = [title]  # a long conversation spreads over pages instead of filling one
+        for line in found:
+            if len("\n".join(chunk)) + len(line) > PAGE_CHARS and len(chunk) > 1:
+                blocks.append("\n".join(chunk))
+                chunk = [title + " (continued)"]
+            chunk.append(line)
+        blocks.append("\n".join(chunk))
+    pages, cur = [], "\n\n".join(head)
+    for b in blocks:
+        if len(cur) + len(b) > PAGE_CHARS and cur:
+            pages.append(cur)
+            cur = ""
+        cur = f"{cur}\n\n{b}" if cur else b
+    pages.append(cur)
+    page = min(max(page, 1), len(pages))
+    more = f"\n\n[page {page} of {len(pages)}; review_signals(page={page + 1}) for more]" if page < len(pages) else ""
+    return pages[page - 1] + more
