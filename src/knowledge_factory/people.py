@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from .config import Org, agent_name, label_scope, synced_projects
-from .hub import FILE, PENDING, PRODUCTION, REVIEW, SCOPE, Snapshot, Store, project_of
+from .hub import FILE, PENDING, PRODUCTION, REVIEW, SCOPE, STAGING, Snapshot, Store, project_of
 
 LOCAL_SKILLS = (".claude/skills", ".agents/skills", ".opencode/skills")
 AGENT_TARGET = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}
@@ -126,7 +126,11 @@ def waiting(org: Org, store: Store, who: str) -> list[dict]:
                         "tokens": test["estimate"], "files": changed(latest, prod)})
         elif changed(latest, prod):
             why = json.loads(latest.files[REVIEW])["why"] if REVIEW in latest.files else ""
-            out.append({"scope": scope, "kind": "live", "files": changed(latest, prod), "unjudged": why})
+            kb = store.kb(scope)
+            won = kb.version(STAGING) and kb.pull(STAGING).commit == latest.commit
+            # "live": tested and won, or the test could not judge it; "untested": tonight's test comes first
+            out.append({"scope": scope, "kind": "live" if won or why else "untested",
+                        "files": changed(latest, prod), "unjudged": why})
     return out
 
 
@@ -138,6 +142,8 @@ def pending(org: Org, store: Store, who: str) -> str:
                        f"past cases and costs about {w['tokens']:,} tokens. Say yes to run it tonight (approve_test).")
             continue
         note = f"\nThe test could not judge this change ({w['unjudged']}) Read it, then approve or not." if w["unjudged"] else ""
+        if w["kind"] == "untested":
+            note = "\nNot tested yet; tonight's test checks it first. Approving now makes it live without the test."
         out.append(f"## {w['scope']}\n" + "\n".join(f"- {p}" for p in w["files"]) + note)
     return "\n\n".join(out) or "Nothing is waiting for your approval."
 
