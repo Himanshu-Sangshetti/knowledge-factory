@@ -72,7 +72,7 @@ def _worker(plan: str, prompt: str, cwd: Path) -> str:
     if plan == "codex":
         return subscription.codex(prompt, cwd=str(cwd), sandbox="workspace-write", timeout=1200)["result"][-4000:]
     out = subscription.claude(prompt, cwd=str(cwd), timeout=1200,
-                              extra=["--tools", WORKER_TOOLS, "--permission-mode", "acceptEdits"])
+                              extra=["--tools", WORKER_TOOLS, "--allowedTools", WORKER_TOOLS, "--permission-mode", "acceptEdits"])
     return str(out.get("result", ""))[-4000:]
 
 
