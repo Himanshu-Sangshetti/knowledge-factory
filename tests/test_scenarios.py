@@ -107,6 +107,30 @@ def test_a_team_correction_becomes_a_tested_workflow_that_only_that_team_loads(l
     assert not (tmp_path / LI / ".claude/skills/fiscal-year").exists()  # sales never loads finance
 
 
+def test_a_correction_reaches_the_persons_agents_the_same_day_marked_untested(ls, monkeypatch, tmp_path):
+    from knowledge_factory import views
+    from knowledge_factory.loop import watch
+
+    chat(ls, "maya", "t-1", FIN)
+    chat(ls, "omar", "t-2", FIN)
+    store, mine = Store("acme", ls), f"person:{MAYA}"
+    assert watch(curator(f"{mine}/skills/fiscal-year/SKILL.md"), ORG, store, client=ls, reader=reader).startswith("2 conversations")
+    monkeypatch.setenv("KF_UNTESTED", "1")
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    people.pull_here(ORG, store, MAYA, "codex", repo)  # her agent, in a shared repo
+    assert subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, check=True,
+                          text=True).stdout == ""  # nothing of hers can be committed
+    assert "untested" in (repo / "AGENTS.override.md").read_text() and (repo / ".agents/skills/fiscal-year").exists()
+    people.pull_here(ORG, store, OMAR, "codex", tmp_path / "omar")
+    assert not (tmp_path / "omar/.agents/skills/fiscal-year").exists()  # her lesson is hers
+    assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("Nothing new")  # no new problem, no spend
+    lesson = next(x for x in views.lessons(ORG, store, "maya") if x["scope"] == mine)["lessons"][0]
+    assert lesson["status"] == "untested"
+    views.drop(store, mine, lesson["path"])  # she drops it
+    assert people.refresh_all(ORG, store) == 2 and not (repo / ".agents/skills/fiscal-year").exists()
+
+
 def test_private_chats_never_reach_people_who_could_not_see_them(ls):
     chat(ls, "maya", "t-1")  # private to Maya
     chat(ls, "li", "t-2")
@@ -376,3 +400,24 @@ def test_import_can_resume_after_a_langsmith_limit(monkeypatch, tmp_path, capsys
     assert cli.main([*command, "10"]) == 0
     assert "sent 3 traces" in capsys.readouterr().out
     assert list(stored.values()) == ["one", "two", "three"]
+
+
+def test_a_persistent_agent_plans_runs_its_workers_and_remembers_what_it_did(ls, tmp_path):
+    from knowledge_factory import agents
+
+    agents.new("scout", "Write a one-page brief on fiscal years.", every=30)
+    seen = []
+
+    def lead(plan, system, prompt, cwd):
+        seen.append(prompt)
+        return '{"note": "starting", "tasks": [{"title": "draft", "prompt": "Write brief.md"}]}' if len(seen) == 1 \
+            else '{"note": "done", "tasks": []}'
+
+    def worker(plan, prompt, cwd):
+        (cwd / "brief.md").write_text("FY runs July to June.")
+        return "wrote brief.md"
+
+    assert agents.turn("scout", lead, worker)["tasks"] == ["draft"]
+    assert agents.due() == []  # it waits 30 minutes before its next turn
+    assert agents.turn("scout", lead, worker)["tasks"] == []
+    assert "draft [done]" in seen[1] and "brief.md" in seen[1]  # the second turn sees the first one's work

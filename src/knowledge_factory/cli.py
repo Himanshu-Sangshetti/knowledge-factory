@@ -5,12 +5,13 @@ people work with the factory by asking their agent. `kf --help` lists the comman
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
 
 from .config import label_scope, load_org, settings
-from .hub import PRODUCTION, STAGING, Snapshot, Store
+from .hub import PRODUCTION, STAGING, Store
 from .traces import pseudonym
 
 
@@ -19,23 +20,15 @@ def _store(org=None) -> Store:
 
 
 def cmd_sync(a) -> int:
-    from .sync import sync
+    from .people import pull_here
 
     who = a.person or os.environ.get("KF_PERSON")
     if not who:
         print("Who are you? Pass --person you@company.com or set KF_PERSON.")
         return 1
     org = load_org()
-    store = _store(org)
-    snaps, memories = {}, {}
-    for scope in org.scopes_of(pseudonym(who)):
-        kb = store.kb(scope)
-        snaps[scope] = kb.pull(PRODUCTION) if kb.version(PRODUCTION) else Snapshot(None, {})
-        memories[scope] = store.mem(scope).load()
-    out = sync(snaps, a.agent, Path(a.dir), memories)
-    print(f"synced {', '.join(f'{s} {(v.commit or 'none')[:8]}' for s, v in snaps.items())} into "
-          f"{out['instructions']}; skills: {', '.join(out['skills']) or 'none'}"
-          + (f"; removed: {', '.join(out['removed'])}" if out["removed"] else ""))
+    agent = {"claude": "claude-code"}.get(a.agent, a.agent)
+    print(pull_here(org, _store(org), pseudonym(who), agent, Path(a.dir)))
     return 0
 
 
@@ -76,9 +69,77 @@ def cmd_run(a) -> int:
 
     _trace_factory()
     org = load_org()
-    rep = run(_model(a.model), org, _store(org), judge_model=_model(a.judge) if a.judge else None)
+    store = _store(org)
+    rep = run(_model(a.model), org, store, judge_model=_model(a.judge) if a.judge else None)
     print(rep.text())
+    _refresh_all(org, store)
     return 0
+
+
+def cmd_watch(a) -> int:
+    from .loop import watch
+
+    _trace_factory()
+    org = load_org()
+    store = _store(org)
+    print(watch(_model(a.model), org, store, hours=a.hours))
+    _refresh_all(org, store)
+    return 0
+
+
+def _refresh_all(org, store) -> None:
+    from .people import refresh_all
+
+    n = refresh_all(org, store)
+    if n:
+        print(f"refreshed {n} synced folder{'s' if n > 1 else ''}")
+
+
+def cmd_view(a) -> int:
+    from . import agents, views
+
+    def org_store():
+        org = load_org()
+        return org, _store(org)
+
+    data = {"lessons": lambda: views.lessons(*org_store(), os.environ.get("KF_PERSON", "")),
+            "conversations": lambda: views.conversations(org_store()[1].kb("org").client, a.hours),
+            "watch": views.watch_state, "connections": views.connections, "agents": agents.overview}[a.what]()
+    print(json.dumps(data, default=str))
+    return 0
+
+
+def cmd_drop(a) -> int:
+    from .views import drop
+
+    print(drop(_store(), label_scope(a.scope), a.path))
+    return 0
+
+
+def cmd_agent(a) -> int:
+    from . import agents
+
+    if a.action == "new":
+        print(f"made {agents.new(a.name, a.goal, a.every, a.plan, a.template or '')}")
+        return 0
+    names = [a.name] if a.name else agents.due()
+    if not names:
+        print("No agent is due.")
+    for name in names:
+        out = agents.turn(name, refresh=_refresh)
+        print(f"{name}: {out['note']} ({len(out['tasks'])} tasks: {', '.join(out['tasks']) or 'none'})")
+    return 0
+
+
+def _refresh(folder, plan) -> None:
+    """Give an agent's workspace the person's latest knowledge before it works."""
+    who = os.environ.get("KF_PERSON")
+    if not who:
+        return
+    from .people import pull_here
+
+    org = load_org()
+    pull_here(org, _store(org), pseudonym(who), plan, folder)
 
 
 def cmd_approve(a) -> int:
@@ -188,6 +249,30 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--model", default=None, help="claude-code, codex or cursor (add :<model>), or a provider model (default: KF_MODEL)")
     s.add_argument("--judge", default=None, help="model for the replay judge (default: --model)")
     s.set_defaults(fn=cmd_run)
+
+    s = sub.add_parser("watch", help="the daytime run: learn from new problems now, untested until tonight")
+    s.add_argument("--model", default=None, help="as for run (default: KF_MODEL)")
+    s.add_argument("--hours", type=int, default=None, help="how far back to look (default: KF_WATCH_HOURS or 24)")
+    s.set_defaults(fn=cmd_watch)
+
+    s = sub.add_parser("view", help="lessons, conversations or the daytime run, as JSON for an app")
+    s.add_argument("what", choices=["lessons", "conversations", "watch", "connections", "agents"])
+    s.add_argument("--hours", type=int, default=None)
+    s.set_defaults(fn=cmd_view)
+
+    s = sub.add_parser("drop", help="undo an untested lesson")
+    s.add_argument("--scope", required=True)
+    s.add_argument("--path", required=True)
+    s.set_defaults(fn=cmd_drop)
+
+    s = sub.add_parser("agent", help="persistent agents: make one, or run the ones that are due")
+    s.add_argument("action", choices=["new", "turn"])
+    s.add_argument("name", nargs="?", default=None)
+    s.add_argument("--goal", default="")
+    s.add_argument("--every", type=int, default=60, help="minutes between turns")
+    s.add_argument("--plan", default="claude-code", choices=["claude-code", "codex"])
+    s.add_argument("--template", default=None, help="a template folder with instructions.md and skills/")
+    s.set_defaults(fn=cmd_agent)
 
     s = sub.add_parser("approve", help="move a scope's staging version to production")
     s.add_argument("--scope", required=True, help="org, team:<name> or person:<email>")

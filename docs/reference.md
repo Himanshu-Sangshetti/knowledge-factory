@@ -64,6 +64,10 @@ uv run python scripts/sync_factory.py && cd factory && uv run mda deploy
 
 `KF_MODEL` picks the curator's model. `claude-code`, `codex` or `cursor` (add `:<model>`, for example `claude-code:sonnet`) runs everything on that agent's plan with no API key; setup picks the one you have. Codex runs without your plugins. Cursor has no way to skip plugins, so a Cursor plugin that adds text to every reply will also add it to the factory's answers. Any LangChain model string works too, for example `anthropic:claude-sonnet-5-5` or `ollama:qwen3:8b`. `KF_READER_MODEL` and `KF_DREAM_MODEL` can pick cheaper models for those steps.
 
+Inside a git repo, `kf sync` writes to files git never commits: `CLAUDE.local.md` or `AGENTS.override.md`, and lists them with the skills in the repo's local ignore file. A person's knowledge stays theirs.
+
+`kf watch` is the daytime run. The Gyoza app runs it every 15 minutes while open. It learns from chats with new problems right away; with raven-1 on, chats without problems cost nothing to check. Lessons it writes stay untested until `kf run` tests them at night. After either run, every folder you synced gets the new knowledge.
+
 A run never spends more than `KF_TOKEN_BUDGET`, or more than `KF_TOKEN_SHARE` of the tokens in the chats it learned from. Reading a chat in full costs the most, and it happens once per message. `kf run` prints the tokens for each step: reader, curator, replay, judge, dreaming.
 
 ## Settings
@@ -78,6 +82,8 @@ Any of these can go in the `[env]` table of `kf.toml`.
 | `KF_TRACE_PROJECTS` | `claude-code,codex,opencode` | LangSmith projects your agents trace to |
 | `KF_REVIEW_HOURS` | `24` | how far back a run reads |
 | `KF_APPROVAL` | `person` | `person`: proven changes wait for approval; `auto`: they ship |
+| `KF_UNTESTED` | `0` | `1`: your own agents load your personal lessons as soon as they are written, marked untested. Team and company lessons still wait for their owners |
+| `KF_WATCH_HOURS`, `KF_WATCH_BUDGET` | `24`, `150000` | how far back `kf watch` looks, and the most it spends |
 | `KF_REPLAY_CASES`, `KF_REPLAY_RUNS` | `5`, `3` | past moments per test, runs per moment |
 | `KF_REPLAY_ASK_OVER` | `300000` | a test estimated above this many tokens waits for a yes |
 | `KF_TOKEN_BUDGET`, `KF_TOKEN_SHARE` | `200000`, `0.5` | most tokens a run may spend, absolute and as a share of the chats read |

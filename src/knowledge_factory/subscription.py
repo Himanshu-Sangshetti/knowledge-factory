@@ -85,11 +85,11 @@ def _codex_home(work: Path, model: str, mcp: dict | None) -> Path:
 
 
 def codex(prompt: str, system: str = "", model: str = "", cwd: str | None = None, mcp: dict | None = None,
-          timeout: int = 1800) -> dict:
-    """One headless Codex call on the logged-in plan. Read-only: it can read files, never change them."""
+          timeout: int = 1800, sandbox: str = "read-only") -> dict:
+    """One headless Codex call on the logged-in plan. Read-only unless `sandbox` says otherwise."""
     work = Path(tempfile.mkdtemp(prefix="kf-codex-"))
     try:
-        cmd = ["codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only",
+        cmd = ["codex", "exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", sandbox,
                "-C", cwd or str(work)]
         if system:
             cmd += ["-c", f"developer_instructions={json.dumps(system)}"]
