@@ -4,6 +4,7 @@ from the environment. Every setting is listed in the README.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tomllib
@@ -44,10 +45,11 @@ class Org:
     def members(self, team: str) -> set[str]:
         return {p for p, ts in self.teams_of.items() if team in ts}
 
-    def scopes_of(self, label: str, agent: str = "") -> list[str]:
-        """Every scope a person reads: the company, their teams, themselves, and, for one of
-        their agents, that agent's own scope."""
-        out = ["org", *[f"team:{t}" for t in self.teams(label)], f"person:{label}"]
+    def scopes_of(self, label: str, agent: str = "", project: str = "") -> list[str]:
+        """Every scope a person reads: the company, their teams, the project they work in,
+        themselves, and, for one of their agents, that agent's own scope."""
+        out = ["org", *[f"team:{t}" for t in self.teams(label)], *([f"project:{project}"] if project else []),
+               f"person:{label}"]
         return out + ([f"agent:{agent_name(label, agent)}"] if agent else [])
 
     def owner(self, scope: str) -> str:
@@ -62,12 +64,15 @@ class Org:
 
     def approvers(self, scope: str) -> set[str]:
         """Who may approve changes to a scope: a person for their own (and their agents'), a team's
-        listed owners (else its members), the listed owners of org."""
+        listed owners (else its members), a project's listed owners (else anyone who may work in
+        it), the listed owners of org."""
         scope = self.owner(scope)
         if scope.startswith("person:"):
             return {scope[7:]}
         if scope in self.owners:
             return set(self.owners[scope])
+        if scope.startswith("project:"):
+            return set(self.teams_of)
         return self.members(scope[5:]) if scope.startswith("team:") else set()
 
 
@@ -76,6 +81,15 @@ def label_scope(scope: str) -> str:
     if scope.startswith("person:") and not scope.startswith("person:p-"):
         return "person:" + pseudonym(scope.split(":", 1)[1])
     return scope
+
+
+def synced_projects() -> list[str]:
+    """The projects of every folder knowledge was synced into on this machine."""
+    from .hub import project_of
+
+    path = HOME / "synced.json"
+    folders = json.loads(path.read_text()) if path.exists() else {}
+    return sorted({p for p in map(project_of, folders) if p})
 
 
 def config_path() -> Path:
