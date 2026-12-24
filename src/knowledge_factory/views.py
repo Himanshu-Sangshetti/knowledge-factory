@@ -74,3 +74,22 @@ def watch_state() -> dict:
     p = HOME / "watch.json"
     return {"seen": len(json.loads(p.read_text())) if p.exists() else 0,
             "checked": p.stat().st_mtime if p.exists() else None}
+
+
+def connections() -> list[dict]:
+    """What this machine has hooked up: agent plans, the trace store, the chat screen, the schedules."""
+    import os
+    import shutil
+    from pathlib import Path
+
+    agents = Path.home() / "Library/LaunchAgents"
+    jobs = {p.stem.rsplit(".", 1)[-1] for p in agents.glob("com.knowledge-factory.*.plist")} if agents.exists() else set()
+    return [
+        {"name": "Claude Code", "ok": bool(shutil.which("claude")), "detail": "your Claude plan runs the curator"},
+        {"name": "Codex", "ok": bool(shutil.which("codex")), "detail": "your ChatGPT plan, as a second agent"},
+        {"name": "LangSmith", "ok": bool(os.environ.get("LANGSMITH_API_KEY")), "detail": "where chats and lessons live"},
+        {"name": "raven-1", "ok": bool(os.environ.get("OPENROUTER_API_KEY")) and os.environ.get("KF_RAVEN") != "off",
+         "detail": "screens chats so only ones with problems are read"},
+        {"name": "Nightly run", "ok": "nightly" in jobs, "detail": "tests the day's lessons, 03:17"},
+        {"name": "Daytime run", "ok": "watch" in jobs, "detail": "learns from new problems every 15 minutes"},
+    ]

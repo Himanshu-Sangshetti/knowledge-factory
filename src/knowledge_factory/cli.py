@@ -99,9 +99,15 @@ def cmd_view(a) -> int:
     who = os.environ.get("KF_PERSON", "")
     data = {"lessons": lambda: views.lessons(org, store, who),
             "conversations": lambda: views.conversations(store.kb("org").client, a.hours),
-            "watch": views.watch_state}[a.what]()
+            "watch": views.watch_state, "connections": views.connections, "agents": _agents}[a.what]()
     print(json.dumps(data, default=str))
     return 0
+
+
+def _agents():
+    from .agents import overview
+
+    return overview()
 
 
 def cmd_drop(a) -> int:
@@ -109,6 +115,32 @@ def cmd_drop(a) -> int:
 
     print(drop(_store(), label_scope(a.scope), a.path))
     return 0
+
+
+def cmd_agent(a) -> int:
+    from . import agents
+
+    if a.action == "new":
+        print(f"made {agents.new(a.name, a.goal, a.every, a.plan, a.template or '')}")
+        return 0
+    names = [a.name] if a.name else agents.due()
+    if not names:
+        print("No agent is due.")
+    for name in names:
+        out = agents.turn(name, refresh=_refresh)
+        print(f"{name}: {out['note']} ({len(out['tasks'])} tasks: {', '.join(out['tasks']) or 'none'})")
+    return 0
+
+
+def _refresh(folder, plan) -> None:
+    """Give an agent's workspace the person's latest knowledge before it works."""
+    who = os.environ.get("KF_PERSON")
+    if not who:
+        return
+    from .people import pull_here
+
+    org = load_org()
+    pull_here(org, _store(org), who, plan, folder)
 
 
 def cmd_approve(a) -> int:
@@ -225,7 +257,7 @@ def parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_watch)
 
     s = sub.add_parser("view", help="lessons, conversations or the daytime run, as JSON for an app")
-    s.add_argument("what", choices=["lessons", "conversations", "watch"])
+    s.add_argument("what", choices=["lessons", "conversations", "watch", "connections", "agents"])
     s.add_argument("--hours", type=int, default=None)
     s.set_defaults(fn=cmd_view)
 
@@ -233,6 +265,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--scope", required=True)
     s.add_argument("--path", required=True)
     s.set_defaults(fn=cmd_drop)
+
+    s = sub.add_parser("agent", help="persistent agents: make one, or run the ones that are due")
+    s.add_argument("action", choices=["new", "turn"])
+    s.add_argument("name", nargs="?", default=None)
+    s.add_argument("--goal", default="")
+    s.add_argument("--every", type=int, default=60, help="minutes between turns")
+    s.add_argument("--plan", default="claude-code", choices=["claude-code", "codex"])
+    s.add_argument("--template", default=None, help="a template folder with instructions.md and skills/")
+    s.set_defaults(fn=cmd_agent)
 
     s = sub.add_parser("approve", help="move a scope's staging version to production")
     s.add_argument("--scope", required=True, help="org, team:<name> or person:<email>")
