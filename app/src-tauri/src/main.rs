@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{thread, time::Duration};
 
-/// Where `kf` is: KF_BIN, else the usual install places, else whatever is on PATH.
+/// Where `kf` is: KF_BIN, else the link `kf setup` makes, else whatever is on PATH.
 fn kf_bin() -> PathBuf {
     if let Ok(p) = std::env::var("KF_BIN") {
         return PathBuf::from(p);
     }
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
-    [".local/bin/kf", ".knowledge-factory/bin/kf"]
+    [".knowledge-factory/kf", ".local/bin/kf"]
         .iter()
         .map(|p| home.join(p))
         .find(|p| p.exists())

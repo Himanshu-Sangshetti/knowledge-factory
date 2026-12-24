@@ -10,4 +10,4 @@ A small Mac window over the knowledge factory. Four screens:
 While it is open it runs `kf watch` every 15 minutes and gives each agent its turn when due.
 
 Build it (needs Rust): `cd app/src-tauri && cargo build --release`, then run `target/release/gyoza`.
-It finds `kf` through `KF_BIN`, `~/.local/bin/kf`, or your PATH.
+It finds `kf` through `KF_BIN`, the link `kf setup` makes at `~/.knowledge-factory/kf`, or your PATH.
