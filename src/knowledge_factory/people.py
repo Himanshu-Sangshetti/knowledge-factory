@@ -109,7 +109,8 @@ def share(org: Org, store: Store, who: str, name: str, to: str, agent: str = "",
     return f"Shared {name} into {target}. It goes live when an approver of {target} approves it."
 
 
-def pending(org: Org, store: Store, who: str) -> str:
+def waiting(org: Org, store: Store, who: str) -> list[dict]:
+    """What waits for this person's OK, per scope: a costly test to run, or tested changes to make live."""
     scopes = ["org", *[f"team:{t}" for t in org.teams(who)], *[f"project:{p}" for p in synced_projects()],
               f"person:{who}", *[f"agent:{a}" for a in org.agents]]
     out = []
@@ -121,14 +122,23 @@ def pending(org: Org, store: Store, who: str) -> str:
             continue
         test = json.loads(latest.files[PENDING]) if PENDING in latest.files else None
         if test and not test.get("approved"):
-            out.append(f"## {scope}\nA new change needs testing first. The test replays {len(test['fix']) + len(test['rest'])} "
-                       f"past cases and costs about {test['estimate']:,} tokens. Say yes to run it tonight (approve_test).")
+            out.append({"scope": scope, "kind": "test", "cases": len(test["fix"]) + len(test["rest"]),
+                        "tokens": test["estimate"], "files": changed(latest, prod)})
+        elif changed(latest, prod):
+            why = json.loads(latest.files[REVIEW])["why"] if REVIEW in latest.files else ""
+            out.append({"scope": scope, "kind": "live", "files": changed(latest, prod), "unjudged": why})
+    return out
+
+
+def pending(org: Org, store: Store, who: str) -> str:
+    out = []
+    for w in waiting(org, store, who):
+        if w["kind"] == "test":
+            out.append(f"## {w['scope']}\nA new change needs testing first. The test replays {w['cases']} "
+                       f"past cases and costs about {w['tokens']:,} tokens. Say yes to run it tonight (approve_test).")
             continue
-        if changed(latest, prod):
-            note = ""
-            if REVIEW in latest.files:
-                note = "\nThe test could not judge this change (" + json.loads(latest.files[REVIEW])["why"] + ") Read it, then approve or not."
-            out.append(f"## {scope}\n" + "\n".join(f"- {p}" for p in changed(latest, prod)) + note)
+        note = f"\nThe test could not judge this change ({w['unjudged']}) Read it, then approve or not." if w["unjudged"] else ""
+        out.append(f"## {w['scope']}\n" + "\n".join(f"- {p}" for p in w["files"]) + note)
     return "\n\n".join(out) or "Nothing is waiting for your approval."
 
 
