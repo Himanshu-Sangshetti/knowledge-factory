@@ -82,6 +82,25 @@ def clean(content: str) -> str:
 
 
 
+def unaccounted(state: dict) -> list[str]:
+    """Conversations with signals that no reported cluster names."""
+    named = {str(i).strip() for c in state.get("clusters", []) if isinstance(c.get("conversations"), list)
+             for i in c["conversations"]}
+    return [t for t, c in state.get("convs", {}).items() if c.get("signals") and t not in named]
+
+
+def account(state: dict) -> list[dict]:
+    """The reported clusters, plus one "dropped" cluster for any conversation the review never
+    reached, so no conversation ends the night without a reason."""
+    clusters, missing = list(state.get("clusters", [])), unaccounted(state)
+    if missing:
+        clusters.append({"cluster": "Not reached in this review", "conversations": missing,
+                         "moments": sum(len(state["convs"][t].get("moments", [])) for t in missing),
+                         "became": "dropped",
+                         "why": "the review stopped before reading them; the next run sees them again"})
+    return clusters
+
+
 def make_tools(store: Store | None = None, client=None, org: Org | None = None,
                stop=lambda: False, reader=None):
     """The curator's own tools, plus a `state` it shares with connector tools. `stop()` turns true
@@ -362,10 +381,17 @@ def make_tools(store: Store | None = None, client=None, org: Org | None = None,
 
     @tool
     def report_clusters(clusters: list[dict]) -> str:
-        """Account for every cluster you found, once, at the end. Each item: {"cluster": short name,
-        "moments": how many, "conversations": how many, "became": "workflow <path>" | "standard
-        work <path>" | "domain <path>" | "memory <scope>" | "dropped", "why": one line}."""
+        """Account for every cluster you found, at the end. Each item: {"cluster": short name,
+        "moments": how many, "conversations": [evidence ids], "became": "workflow <path>" |
+        "standard work <path>" | "domain <path>" | "memory <scope>" | "dropped", "why": one line}.
+        Every conversation with signals must be in a cluster; call again until none is missing."""
         state["clusters"] = [c for c in clusters if isinstance(c, dict)]
+        missing = unaccounted(state)
+        if missing:
+            return (f"Recorded {len(state['clusters'])} clusters, but {len(missing)} conversations with signals are "
+                    f"in none: {', '.join(missing)}. Read their moments (review_signals pages) and call "
+                    "report_clusters again with every cluster; one you leave out goes in a \"dropped\" "
+                    "cluster with its reason.")
         return f"Recorded {len(state['clusters'])} clusters."
 
     tools = [review_signals, read_conversation, list_knowledge, read_knowledge, report_clusters,

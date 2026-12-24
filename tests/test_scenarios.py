@@ -350,9 +350,20 @@ def test_a_curator_stuck_on_a_refused_write_is_stopped_and_the_night_still_finis
     monkeypatch.setenv("KF_APPROVAL", "person")
     rep = run(model, ORG, Store("acme", ls), client=ls, answer=knows, judge=lambda *a: 1.0, reader=reader)
     assert "step limit" in rep.reply
+    assert rep.clusters[-1]["conversations"] == ["t-1"] and rep.clusters[-1]["became"] == "dropped"
     t = tools(ls)
     t["review_signals"].invoke({})
     assert [write(t, bad["path"], bad["content"], ["t-1"])[:10] for _ in range(4)][-1] == "Refused 3 "
+
+    for i in range(2, 26):  # a big night: every page says where it is, and none of 25 chats is skipped
+        chat(ls, MAYA, f"t-{i}", followup="No, " + "our FY runs July to June. " * 40)
+    t = tools(ls)
+    pages = [t["review_signals"].invoke({})]
+    while "next]" in pages[-1].splitlines()[0]:
+        pages.append(t["review_signals"].invoke({"page": len(pages) + 1}))
+    assert len(pages) > 1 and all(f"## t-{i} (" in "".join(pages) for i in range(1, 26))
+    said = t["report_clusters"].invoke({"clusters": [{"cluster": "FY", "conversations": ["t-1"], "became": "dropped"}]})
+    assert "24 conversations with signals are in none" in said and "t-25" in said
 
 
 def test_import_can_resume_after_a_langsmith_limit(monkeypatch, tmp_path, capsys):

@@ -235,7 +235,7 @@ PAGE_CHARS = 15000  # agents cut long tool results, so every page stays well und
 
 def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) -> str:
     """Only conversations with signals, strongest first; the rest are counted, not shown.
-    Page 1 starts with a short index of every conversation and the flags; moments follow in pages."""
+    Page 1 starts with a short index of every conversation; flags and moments follow in pages."""
     hot = sorted((c for c in convs if c["signals"]), key=lambda c: -len(c["signals"]))
     if not hot and not flag_list:
         return f"No signals in {len(convs)} conversations from the last {hours} hours. Nothing to learn."
@@ -247,17 +247,20 @@ def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) 
     head.append("## Index\n" + "\n".join(
         f"- {c['thread']} ({c['person']}, {c['access']}, {len(c['moments'])} moments, {len(c['lines'])} lines)"
         for c in hot))
+    sections = []
     if flag_list:
-        head.append("## Flags agents raised\n" + "\n".join(
+        sections.append(("## Flags agents raised", [
             f"- {f['id']} ({f['person']}, {f['access']}) [{f.get('topic', '?')}] {f.get('problem', '')}"
-            + (f" Suggested: {f['suggestion']}" if f.get("suggestion") else "") for f in flag_list))
-    blocks = []
+            + (f" Suggested: {f['suggestion']}" if f.get("suggestion") else "") for f in flag_list]))
     for c in hot:
         found = [f"- [{m['turn']}] {m['kind']}: {m['wanted']} (\"{m.get('quote', '')}\")" for m in c["moments"]]
         found += [f"- {s}" for s in c["signals"] if s in ("thumbs-down", "flag")]
         agent = f"agent:{c['person']}-{c['agent']}" if c["person"] != "unknown" else c["agent"]
         where = f", project:{c['project']}" if c.get("project") else ""
-        title = f"## {c['thread']} ({c['person']}, {c['access']}, {agent}{where}, {len(c['lines'])} lines)"
+        sections.append((f"## {c['thread']} ({c['person']}, {c['access']}, {agent}{where}, {len(c['lines'])} lines)",
+                         found))
+    blocks = []
+    for title, found in sections:
         chunk = [title]  # a long conversation spreads over pages instead of filling one
         for line in found:
             if len("\n".join(chunk)) + len(line) > PAGE_CHARS and len(chunk) > 1:
@@ -273,5 +276,6 @@ def render(convs: list[dict], flag_list: list[dict], hours: int, page: int = 1) 
         cur = f"{cur}\n\n{b}" if cur else b
     pages.append(cur)
     page = min(max(page, 1), len(pages))
-    more = f"\n\n[page {page} of {len(pages)}; review_signals(page={page + 1}) for more]" if page < len(pages) else ""
-    return pages[page - 1] + more
+    if page < len(pages):  # first, so an agent that cuts the end of a long result still sees it
+        return f"[page {page} of {len(pages)}; call review_signals(page={page + 1}) next]\n\n" + pages[page - 1]
+    return (f"[page {page} of {len(pages)}, the last]\n\n" if len(pages) > 1 else "") + pages[page - 1]
