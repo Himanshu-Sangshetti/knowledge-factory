@@ -224,7 +224,9 @@ def watch(model, org: Org, store: Store, client=None, reader=None, hours: int | 
     seen = json.loads(seen_path.read_text()) if seen_path.exists() else {}
     now = {c["thread"]: len(c["moments"]) for c in convs if c["signals"]}
     new = [t for t, n in now.items() if n > seen.get(t, 0)]
+    HOME.mkdir(parents=True, exist_ok=True)
     if not new:
+        seen_path.write_text(json.dumps({**seen, **now}))  # records when it last looked
         return f"Nothing new in {len(convs)} conversations from the last {hours} hours."
     os.environ["KF_REVIEW_HOURS"] = str(hours)  # the curator, in this process or the agent's, sees the same window
     os.environ["KF_TOKEN_BUDGET"] = str(cfg.watch_budget)
@@ -232,6 +234,5 @@ def watch(model, org: Org, store: Store, client=None, reader=None, hours: int | 
     spent = lambda: sum(u.get("total_tokens", 0) for u in usage.usage_metadata.values())
     reply, _ = asyncio.run(review(model, org=org, store=store, client=client, callbacks=[usage],
                                   stop=lambda: spent() > cfg.watch_budget, reader=reader))
-    HOME.mkdir(parents=True, exist_ok=True)
     seen_path.write_text(json.dumps({**seen, **now}))
     return f"{len(new)} conversations with new problems.\n\n{reply.strip()}"

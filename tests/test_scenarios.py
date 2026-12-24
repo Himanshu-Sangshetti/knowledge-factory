@@ -119,6 +119,11 @@ def test_a_correction_reaches_every_agent_the_same_day_marked_untested(ls, monke
     agents_md = (tmp_path / "codex/AGENTS.md").read_text()
     assert f"{FIN} " in agents_md and "untested" in agents_md and "fiscal-year" in agents_md
     assert watch(curator(), ORG, store, client=ls, reader=reader).startswith("Nothing new")  # no new problem, no spend
+    from knowledge_factory import views
+    lesson = next(x for x in views.lessons(ORG, store, "omar")[1]["lessons"] if "fiscal-year" in x["path"])
+    assert lesson["status"] == "untested"
+    views.drop(store, FIN, lesson["path"])  # the person drops it: it is gone for every agent
+    assert not any("fiscal-year" in x["path"] for x in views.lessons(ORG, store, "omar")[1]["lessons"])
 
 
 def test_private_chats_never_reach_people_who_could_not_see_them(ls):

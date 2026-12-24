@@ -5,6 +5,7 @@ people work with the factory by asking their agent. `kf --help` lists the comman
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -87,6 +88,26 @@ def cmd_watch(a) -> int:
     _trace_factory()
     org = load_org()
     print(watch(_model(a.model), org, _store(org), hours=a.hours))
+    return 0
+
+
+def cmd_view(a) -> int:
+    from . import views
+
+    org = load_org()
+    store = _store(org)
+    who = os.environ.get("KF_PERSON", "")
+    data = {"lessons": lambda: views.lessons(org, store, who),
+            "conversations": lambda: views.conversations(store.kb("org").client, a.hours),
+            "watch": views.watch_state}[a.what]()
+    print(json.dumps(data, default=str))
+    return 0
+
+
+def cmd_drop(a) -> int:
+    from .views import drop
+
+    print(drop(_store(), label_scope(a.scope), a.path))
     return 0
 
 
@@ -202,6 +223,16 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--model", default=None, help="as for run (default: KF_MODEL)")
     s.add_argument("--hours", type=int, default=None, help="how far back to look (default: KF_WATCH_HOURS or 24)")
     s.set_defaults(fn=cmd_watch)
+
+    s = sub.add_parser("view", help="lessons, conversations or the daytime run, as JSON for an app")
+    s.add_argument("what", choices=["lessons", "conversations", "watch"])
+    s.add_argument("--hours", type=int, default=None)
+    s.set_defaults(fn=cmd_view)
+
+    s = sub.add_parser("drop", help="undo an untested lesson")
+    s.add_argument("--scope", required=True)
+    s.add_argument("--path", required=True)
+    s.set_defaults(fn=cmd_drop)
 
     s = sub.add_parser("approve", help="move a scope's staging version to production")
     s.add_argument("--scope", required=True, help="org, team:<name> or person:<email>")
