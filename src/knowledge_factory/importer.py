@@ -79,10 +79,23 @@ def turns(path: Path) -> list[dict]:
     return out
 
 
+def _copied() -> set[str]:
+    """Ids of Codex sessions copied from a Claude Code chat that is still on this machine."""
+    found: list[dict] = []
+    try:
+        json.loads((CODEX_ROOT.parent / "external_agent_session_imports.json").read_text(),
+                   object_hook=lambda o: found.append(o) or o)
+    except (OSError, ValueError):
+        return set()
+    return {r["imported_thread_id"] for r in found
+            if r.get("imported_thread_id") and Path(r.get("source_path") or "").is_file()}
+
+
 def codex_turns(path: Path) -> list[dict]:
-    """turns() for a Codex session file."""
+    """turns() for a Codex session file. A copy of a Claude Code chat only counts from its first turn in Codex."""
     out: list[dict] = []
     cwd, session = "", path.stem
+    copy = path.stem[-36:] in _copied()  # the file name ends with the session id
     for line in path.open(errors="replace"):
         try:
             d = json.loads(line)
@@ -91,6 +104,8 @@ def codex_turns(path: Path) -> list[dict]:
         p = d.get("payload") or {}
         if d.get("type") == "session_meta":
             cwd, session = p.get("cwd", ""), p.get("id", session)
+        elif copy and d.get("type") == "turn_context":
+            out, copy = [], False
         elif d.get("type") == "response_item" and p.get("type") == "message" and p.get("role") in ("user", "assistant"):
             text = clean("\n".join(b.get("text", "") for b in p.get("content") or [] if isinstance(b, dict)))
             if p["role"] == "user":
@@ -104,7 +119,7 @@ def codex_turns(path: Path) -> list[dict]:
         elif out and d.get("type") == "event_msg" and p.get("type") == "token_count":
             u = (p.get("info") or {}).get("last_token_usage") or {}
             out[-1]["tokens"] += int(u.get("input_tokens", 0)) - int(u.get("cached_input_tokens", 0)) + int(u.get("output_tokens", 0))
-    return out
+    return [] if copy else out
 
 
 def sessions(days: int, folder: str | None = None, root: Path | None = None, agent: str = "claude") -> list[Path]:
