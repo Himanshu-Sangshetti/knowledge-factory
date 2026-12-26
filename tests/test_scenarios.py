@@ -169,11 +169,26 @@ def test_chats_on_disk_still_reach_the_curator_when_langsmith_stops_saving_them(
     session.write_text("".join(json.dumps({"type": kind, "sessionId": "s-local-0001", "timestamp": now,
                                            "cwd": "/work/billing-api", "message": {"content": text}}) + "\n"
                                for kind, text in lines))
+    # Codex copied that chat, and nobody has continued it there.
+    from knowledge_factory import importer
+
+    copy = "01a2b185-3f76-7271-95af-000000000001"
+    codex = tmp_path / f".codex/sessions/2026/01/01/rollout-{copy}.jsonl"
+    codex.parent.mkdir(parents=True)
+    codex.write_text("".join(json.dumps(d) + "\n" for d in [
+        {"type": "session_meta", "payload": {"id": copy, "cwd": "/work/billing-api"}},
+        *({"type": "response_item", "timestamp": now, "payload": {"type": "message", "role": role, "content": [{"text": text}]}}
+          for role, text in lines)]))
+    (tmp_path / ".codex/external_agent_session_imports.json").write_text(
+        json.dumps({"records": [{"source_path": str(session), "imported_thread_id": copy}]}))
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / ".codex"))
+    monkeypatch.setattr(importer, "CODEX_ROOT", tmp_path / ".codex/sessions")
     chat(ls, "maya", "s-local-0001", followup="Thanks")  # LangSmith saved only part of the same chat
     chat(ls, "omar", "t-2")  # a chat LangSmith still has from someone else
     page = tools(ls)["review_signals"].invoke({})
     assert f"s-local-0001 ({MAYA}, person:{MAYA}, 1 moments" in page and "t-2 (" in page
     assert page.count("s-local-0001 (") == 2  # once in the index, once in full: counted once
+    assert copy[:8] not in page
 
 
 def test_a_change_is_kept_only_when_the_test_shows_it_helps(ls, monkeypatch):
